@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -18,9 +19,20 @@ TARGETS = {
 SKILLS = ("brain-os", "brain-project-architect", "brain-session-isolation")
 
 
+def workspace_root(value):
+    require(str(value).strip(), "Provide a nonempty project path.")
+    root = Path(os.path.abspath(Path(value).expanduser()))
+    personal = Path.home().resolve()
+    require(not linked(root) and root == root.resolve(), "Choose the real workspace path without links.")
+    require(root != personal and root not in personal.parents and root.parent != root
+            and not {s.lower() for s in root.parts} & {".codex", ".agents", ".claude", ".gemini", ".cursor"},
+            "Choose a project, not a personal profile or home directory.")
+    return root.resolve()
+
+
 def profile(args):
-    if args.workspace:
-        return Path(args.workspace).expanduser().resolve()
+    if args.workspace is not None:
+        return workspace_root(args.workspace)
     return Path(args.agent_config_home or Path.home()).expanduser().resolve()
 
 
@@ -104,6 +116,10 @@ def install(args):
             state["files"][str(path)] = sha(data)
         for name, base in targets(args):
             state["targets"][name] = str(base)
+        if args.workspace:
+            scoped = state.setdefault("workspaces", {})
+            root = str(profile(args))
+            scoped[root] = sorted(set(scoped.get(root, [])) | {key for key, _ in targets(args)})
         state["version"] = VERSION
         atomic(args.home / "installed.json", json.dumps(state, indent=2, ensure_ascii=False))
     except Exception:

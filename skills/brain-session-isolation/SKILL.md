@@ -5,6 +5,8 @@ description: Start, resume, verify and close an isolated Brain OS work session. 
 
 # Brain OS sessions
 
+Simple memory lookups need no session. In connected workspaces, follow the brain-os skill's `memory recall` and selective `memory save` guidance. Session work alone is not a reason to log a decision or upload files.
+
 For inspection or read-only requests, use `doctor --check-only` throughout. Regular `doctor` can repair local data. Report backups, repairs and unresolved errors.
 
 Use the installed CLI prefix in this file. On Windows PowerShell use `& "<PYTHON>" "<BRAIN_OS_CLI>" --home "<BRAIN_OS_HOME>"`. On a POSIX shell use `"<PYTHON>" "<BRAIN_OS_CLI>" --home "<BRAIN_OS_HOME>"`. If placeholders are unresolved, run `python scripts/brain_os.py` from the source checkout. Run `doctor` first. If the home is absent, ask which location to initialize. Never install other integrations implicitly.

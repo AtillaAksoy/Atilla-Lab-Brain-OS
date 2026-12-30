@@ -18,6 +18,7 @@ sys.dont_write_bytecode = True
 
 import brain_drive as drive
 import brain_install as agents
+import brain_memory as memory
 import brain_repair as repair
 from brain_core import (
     BrainError, KEY, KINDS, PROJECT_FILES, ROOT, ROW, SESSIONS, VERSION, append, atomic, clean, code,
@@ -632,6 +633,10 @@ def cmd_doctor(args):
     print(f"[OK] Brain OS {VERSION} | Python {sys.version.split()[0]} | {cfg['backend']} | {count} records | {outcome}")
 
 
+def cmd_memory(args):
+    memory.run(args, project, matching)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="brain_os.py",
@@ -640,6 +645,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=VERSION)
     p.add_argument("--home", help="Override Brain OS runtime directory (default: ~/.brain-os or $BRAIN_OS_HOME)")
     sub = p.add_subparsers(dest="command", required=True)
+    memory.configure(sub, cmd_memory)
 
     # init
     sp_init = sub.add_parser("init", help="Initialize ~/.brain-os mirror, workspaces, and storage vault")

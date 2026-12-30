@@ -11,6 +11,6 @@ Use the installed CLI prefix in this file. On Windows PowerShell use `& "<PYTHON
 
 1. Run `project list`. Reuse an existing code for the same project. For a new project use a unique 2-10 character code such as YT1, plus a short slug.
 2. Once requested, run `project create --code YT1 --slug studio --title "Studio" --type media --summary "Produce short explainers"` with actual project values. Select software, automation, media, research or general.
-3. Open the returned project folder. Fill in `00_PROJECT_BIBLE.md` and `01_SOP_PLAYBOOK.md` using known facts. Keep unknowns explicit. Read `02_DECISIONS_LOG.md`.
-4. Record stable decisions with `register --kind decision --project YT1 --tags layout --desc "Portrait exports"`. Confirm with `query "portrait" --scope decisions --project YT1`.
+3. For requested project setup, use the brief, playbook and decision log in the returned project folder. Keep unknowns explicit. Resuming a project does not require rewriting notes.
+4. In a connected workspace, follow the brain-os skill's selective memory guidance. Prefer `memory recall`. Use `memory save` only for a specific save request or a verified, durable, critical decision in selective mode. Do not save ordinary preferences or copy the same fact across files.
 5. For Drive, confirm authorization before writing and run `sync` after document edits. Keep secrets and machine-specific paths out of the project notes.

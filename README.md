@@ -6,14 +6,14 @@
 
 **Give your next coding session the decisions, files and context it needs.**
 
-[Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Workflow](#daily-workflow) · [Commands](#commands) · [**Türkçe README**](#turkce)
+[Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Selective memory](#selective-memory) · [Workflow](#daily-workflow) · [Commands](#commands) · [**Türkçe README**](#turkce)
 
 <a href="docs/guides/Brain-OS-TR.pdf"><img width="45%" src="docs/assets/guide-tr.svg" alt="Türkçe Kılavuz · PDF"></a>
 <a href="docs/guides/Brain-OS-EN.pdf"><img width="45%" src="docs/assets/guide-en.svg" alt="English Guide · PDF"></a>
 
 [**Türkçe Kılavuz**](docs/guides/Brain-OS-TR.pdf) · [**English Guide**](docs/guides/Brain-OS-EN.pdf)
 
-v2.1.0  ·  Python 3.9+  ·  Standard library core  ·  Windows / macOS / Linux  ·  [MIT](LICENSE)
+v2.2.0  ·  Python 3.9+  ·  Standard library core  ·  Windows / macOS / Linux  ·  [MIT](LICENSE)
 
 </div>
 
@@ -31,9 +31,7 @@ Point both assistants at the same Brain OS home and give them the same project c
 
 **You choose what gets saved.** Brain OS runs on demand. It does not record conversations, send prompts to a model or require a running server. Local search works offline. Your assistant still uses context when it reads results.
 
-**Will Codex remember on its own?** Codex can select a skill when a task matches it. Installing the skills alone does not make every chat read or write project memory. For consistent use, put the project code and your preferences in that project's `AGENTS.md`. The installer leaves that file alone. For example, adapt this rule to your project.
-
-> For LAB1, use `$brain-os` when starting a task. Read the project brief and recent decisions. Search for relevant notes before answering questions about earlier work. Save only confirmed decisions with a short reason, check for duplicates and verify the saved entry. Never store secrets or raw chats.
+**Can I continue without repeating myself?** [Selective memory](#selective-memory) gives Codex, Claude Code and Antigravity a project-specific suggestion to look up relevant history. Most tasks should leave no new note.
 
 <img src="docs/assets/workflow.svg" alt="Search the mirror, work in a separate workspace, archive in the vault, then reuse the result" width="100%">
 
@@ -113,6 +111,30 @@ Three skills are included. `brain-os` searches and records resources. `brain-pro
 
 </details>
 
+## Selective memory
+
+After creating a project and installing the current skills in a workspace, connect the two once. Replace `LAB1` and the folder below with your project code and workspace root. Run these commands from the Brain OS checkout with the same home you used for installation. Reopen the workspace afterwards.
+
+```shell
+python scripts/brain_os.py memory connect --project LAB1 --workspace "../my-project"
+python scripts/brain_os.py memory recall --workspace "../my-project"
+```
+
+The agent can check a short project summary and search relevant notes without waiting for a reminder. The default `selective` mode favors silence. Saving a choice because the user agreed with it is usually unnecessary. An exception is a confirmed, lasting decision whose loss could cause data loss, a security incident, a production outage or irreversible incompatibility. The agent provides the reason, evidence and concrete impact. A missing justification or duplicate is skipped.
+
+| Example | Outcome |
+|---|---|
+| “Try a blue button.” | No note. |
+| “Remember that we use portrait exports for mobile.” | The decision and reason go to `02_DECISIONS_LOG.md`. |
+| “The old reader must stay enabled. Removing it would make paid orders unrecoverable.” | A verified decision may qualify even without a save request. |
+| “Save the project scope” or “Remember the deployment procedure.” | A short explanation goes to `00_PROJECT_BIBLE.md` or `01_SOP_PLAYBOOK.md` respectively. |
+
+All three files live in `mirror/projects/CODE__slug/`. Existing search and recovery work on the same Markdown. The agent can cite the file and line. It does not need to archive a conversation, start a session or copy a file.
+
+For **explicit requests only**, repeat the connection command with `--mode requested`. Use `--mode selective` to restore the rare exception. Run `python scripts/brain_os.py memory disconnect --workspace "../my-project"` to remove the managed guidance and keep all notes.
+
+These are project suggestions. Client permissions and the agent's judgment determine when a lookup runs and whether evidence is convincing. This feature never uploads notes to Drive. It works read-only in cloud-backed homes. See [setup, safeguards and examples](docs/SELECTIVE_MEMORY.md).
+
 ## Daily workflow
 
 ### 1. Read the brief and find existing work
@@ -161,6 +183,8 @@ Run `python scripts/brain_os.py` followed by a command. Add `--help` at any leve
 | `session start` · `session list` | Open a workspace and list sessions |
 | `session close` · `session clean` | Archive output, verify receipts and optionally free space |
 | `register` | Save a decision, skill, document, code module or media file |
+| `memory connect` · `memory disconnect` | Link one workspace to a registered project or remove its suggestions |
+| `memory recall` · `memory save` | Look up scoped history or save a justified, deduplicated note |
 | `query` · `fetch` | Search by terms and retrieve one exact ID or pointer |
 | `sync` | Check local archives or reconcile Drive catalogs |
 | `status` · `doctor` | Show record counts or check and automatically repair recoverable local problems |
@@ -210,11 +234,11 @@ Tests use temporary directories and simulated Drive responses. They require no a
 
 **Bir sonraki kodlama oturumuna önceki kararların, dosyaların ve proje notlarınla başla.**
 
-[Hızlı başlangıç](#hızlı-başlangıç) · [Ajan bağlantısı](#ajan-bağlantısı) · [Günlük iş akışı](#günlük-iş-akışı) · [Komutlar](#komutlar) · [English](#atilla-lab-brain-os)
+[Hızlı başlangıç](#hızlı-başlangıç) · [Ajan bağlantısı](#ajan-bağlantısı) · [Seçici hafıza](#seçici-hafıza) · [Günlük iş akışı](#günlük-iş-akışı) · [Komutlar](#komutlar) · [English](#atilla-lab-brain-os)
 
 [**Türkçe Kılavuz PDF**](docs/guides/Brain-OS-TR.pdf) · [**İngilizce Kılavuz PDF**](docs/guides/Brain-OS-EN.pdf)
 
-v2.1.0 · Python 3.9 ve üzeri · Temel işlevler için standart kütüphane yeterli · Windows / macOS / Linux · [MIT lisansı](LICENSE)
+v2.2.0 · Python 3.9 ve üzeri · Temel işlevler için standart kütüphane yeterli · Windows / macOS / Linux · [MIT lisansı](LICENSE)
 
 **Atilla Lab Brain OS**, kod yazan yapay zekâ ajanlarına kalıcı proje hafızası sağlayan açık kaynaklı bir Python komut satırı aracıdır. OpenAI Codex, Claude Code ve Google Antigravity, Agent Skills aracılığıyla bilgisayarındaki aynı Markdown notlarına, kararlara ve arşivlenmiş dosyalara erişebilir. Terminal komutu çalıştırabilen diğer asistanlar da aracı doğrudan kullanabilir.
 
@@ -230,9 +254,7 @@ v2.1.0 · Python 3.9 ve üzeri · Temel işlevler için standart kütüphane yet
 
 **Neyin kaydedileceğini sen seçersin.** Brain OS komut verdiğinde çalışır. Sohbetlerini kaydetmez, yapay zekâ modellerine mesaj göndermez ve sürekli çalışan bir sunucu gerektirmez. Yerel arama çevrimdışı çalışır. Asistanın okuduğu sonuçlar yine de sohbetin bağlam penceresinde yer kaplar.
 
-**Codex kendiliğinden hatırlar mı?** Codex, görevle eşleşen bir beceriyi kendisi seçebilir. Becerileri kurmak, her sohbette proje hafızasının okunacağını veya yeni kararların kaydedileceğini garanti etmez. Aynı isteği tekrarlamamak için proje kodunu ve tercihlerini çalıştığın projenin `AGENTS.md` dosyasına bir kez yazabilirsin. Kurulum bu dosyayı değiştirmez. Aşağıdaki kuralı kendi projene uyarlayabilirsin.
-
-> LAB1 projesinde bir işe başlarken `$brain-os` becerisini kullan. Proje özetini ve son kararları oku. Önceki çalışmalarla ilgili soruları yanıtlamadan önce ilgili notları ara. Yalnızca kesinleşen kararları kısa gerekçeleriyle kaydet. Aynı kararı iki kez yazma ve kaydın oluştuğunu doğrula. Gizli bilgileri ve sohbet dökümlerini saklama.
+**Her defasında hatırlatmam gerekir mi?** [Seçici hafıza](#seçici-hafıza), Codex, Claude Code ve Antigravity’ye ilgili geçmişi kendiliğinden araştırmalarını önerir. Çoğu görevde yeni bir kayıt oluşmasına gerek yoktur.
 
 ### Hızlı başlangıç
 
@@ -310,6 +332,30 @@ Projede üç beceri bulunur. `brain-os` kaynakları arar ve kaydeder. `brain-pro
 
 </details>
 
+### Seçici hafıza
+
+Projeyi oluşturup güncel becerileri çalışma alanına kurduktan sonra ikisini bir kez eşleştir. Aşağıdaki `LAB1` ve klasör yolunu kendi proje kodun ve projenin kök klasörüyle değiştir. Bu komutları Brain OS kaynak klasöründen, kurulumda kullandığın veri klasörüyle çalıştır. Sonrasında çalışma alanını yeniden aç.
+
+```shell
+python scripts/brain_os.py memory connect --project LAB1 --workspace "../my-project"
+python scripts/brain_os.py memory recall --workspace "../my-project"
+```
+
+Ajan, sen hatırlatmadan kısa bir proje özetine bakabilir ve ilgili notları arayabilir. Varsayılan `selective` modunda çoğu bilgi kaydedilmez. Bir fikre katılman tek başına kayıt gerekçesi sayılmaz. Unutulduğunda veri kaybına, güvenlik ihlaline, üretim kesintisine veya geri döndürülemez uyumsuzluğa yol açabilecek kesin ve kalıcı kararlar istisnadır. Ajan gerekçeyi, dayanağı ve somut sonucu belirtir. Dayanağı eksik veya yinelenen kayıtlar atlanır.
+
+| Örnek | Sonuç |
+|---|---|
+| “Düğmeyi bir de mavi deneyelim.” | Kayıt oluşturulmaz. |
+| “Mobil için dikey çıktı aldığımızı kaydet.” | Karar ve gerekçesi `02_DECISIONS_LOG.md` dosyasına yazılır. |
+| “Eski okuyucu açık kalmalı. Kaldırırsak ödenmiş siparişlere bir daha erişemeyiz.” | Karar doğrulanmışsa ayrıca kayıt istemesen de saklanabilir. |
+| “Projenin kapsamını kaydet” veya “Yayınlama yöntemini hatırla.” | Açıklama, konusuna göre `00_PROJECT_BIBLE.md` ya da `01_SOP_PLAYBOOK.md` dosyasına gider. |
+
+Üç dosya da `mirror/projects/CODE__slug/` altındadır. Mevcut arama ve kurtarma sistemi aynı Markdown dosyalarını kullanır. Ajan kaydın dosyasını ve satırını gösterebilir. Bunun için sohbeti arşivlemesi, oturum açması veya bir dosya kopyalaması gerekmez.
+
+**Yalnızca açıkça istediğinde kayıt** için bağlantı komutunu `--mode requested` ekleyerek tekrarla. Kritik karar istisnasını geri açmak için `--mode selective` kullan. `python scripts/brain_os.py memory disconnect --workspace "../my-project"` komutu eklenen yönlendirmeleri kaldırır ve notlarını korur.
+
+Bu yönlendirmeler proje düzeyinde önerilerdir. Aramanın ne zaman yapılacağı ve kanıtın yeterliliği kullandığın uygulamanın izinlerine ve ajanın değerlendirmesine bağlıdır. Bu özellik Drive’a not yüklemez. Bulut bağlantılı veri klasörlerinde yalnızca okuma yapar. [Kurulum, korumalar ve örnekleri incele](docs/SELECTIVE_MEMORY.md).
+
 ### Günlük iş akışı
 
 #### 1. Proje özetini oku ve önceki çalışmaları bul
@@ -358,6 +404,8 @@ python scripts/brain_os.py doctor --deep
 | `session start` · `session list` | Yeni bir çalışma alanı açar ve oturumları listeler. |
 | `session close` · `session clean` | Çıktıları arşivler, kayıtları doğrular ve istersen disk alanı boşaltır. |
 | `register` | Karar, beceri, belge, kod modülü veya medya dosyası kaydeder. |
+| `memory connect` · `memory disconnect` | Bir çalışma alanını kayıtlı bir projeyle eşleştirir veya yönlendirmeleri kaldırır. |
+| `memory recall` · `memory save` | Proje geçmişini arar veya gerekçeli bir notu tekrar kontrolünden sonra kaydeder. |
 | `query` · `fetch` | Anahtar sözcüklerle arama yapar ve tam kimliğini veya konumunu verdiğin kaynağı getirir. |
 | `sync` | Yerel arşivleri kontrol eder veya Google Drive kataloglarını eşitler. |
 | `status` · `doctor` | Kayıt sayılarını gösterir veya sistemi denetleyip güvenle giderilebilen yerel sorunları otomatik onarır. |

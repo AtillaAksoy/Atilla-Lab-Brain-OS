@@ -14,7 +14,7 @@ import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 ROOT = Path(__file__).resolve().parents[1]
 KINDS = {
     "skill": ("skills/IDX_SKILLS.md", "SKL", "shared/skills"),

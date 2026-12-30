@@ -25,6 +25,10 @@ Omitting `--workspace` selects personal scope. Use `--agent-config-home PATH` fo
 
 The host selects when to read a skill. Invoke it by name if needed. For generic clients, use [the CLI workflow](examples/walkthrough-demo.md) and read [the rules](rules/AGENTS.md). No profile changes are needed for direct CLI use.
 
+## Selective memory
+
+If the user wants ongoing project recall, install the current skills with `--workspace` and connect the exact existing code with `python scripts/brain_os.py memory connect --workspace "../my-project" --project LAB1`. Run `memory recall --workspace "../my-project"` and reopen the project. No personal installation is required. [Selective memory](docs/SELECTIVE_MEMORY.md) explains consent, file routing, recovery and disconnection. Plain installation does not enable automatic notes.
+
 ## Existing installations
 
 Back up the home, external vault and custom skills. Repeat the same command with the same home. The installer tracks its managed files in `installed.json` and refuses to overwrite conflicting custom content. Reuse of older catalogs preserves their rows. Legacy assets without project data are searchable without `--project`. Re-register selected resources with explicit scope as needed.

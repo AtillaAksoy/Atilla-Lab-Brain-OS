@@ -203,3 +203,18 @@ class Remote(Case):
             self.call("doctor", fail=True)
             self.assertFalse(index.exists())
             self.assertFalse(self.logs)
+
+    def test_connected_memory_never_uploads_to_drive(self):
+        self.project()
+        self.call("install", "--target", "all", "--workspace", self.profile)
+        opts = ("--workspace", self.profile)
+        self.call("memory", "connect", *opts, "--project", "YT1")
+        self.logs.clear()
+        before = core.contents(self.home)
+        for flags in ((), ("--requested",)):
+            result = self.call("memory", "save", *opts, "--topic", "sample", "--text", "Keep this",
+                               "--why", "Needed for later", *flags)
+            self.assertIn("[SKIPPED]", result)
+        self.assertIn("Evren", self.call("memory", "recall", *opts))
+        self.assertEqual(before, core.contents(self.home))
+        self.assertFalse(self.logs)
