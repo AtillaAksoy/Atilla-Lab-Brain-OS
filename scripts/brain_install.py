@@ -33,17 +33,22 @@ def targets(args):
         yield target, inside(profile(args), sub)
 
 
-def plan(args):
-    home = args.home
+def runtime_plan(home):
     runtime = inside(home, "runtime")
-    cli = runtime / "scripts/brain_os.py"
     files = {}
     for folder, pattern in (("scripts", "brain_*.py"), ("templates", "*"), ("skills", "*.md")):
         for source in (ROOT / folder).rglob(pattern):
             if source.is_file() and "__pycache__" not in source.parts:
                 target = inside(runtime, source.relative_to(ROOT).as_posix())
                 files[target] = source.read_bytes()
-    require(cli in files, "Runtime sources missing.")
+    require(runtime / "scripts/brain_os.py" in files, "Runtime sources missing.")
+    return files
+
+
+def plan(args):
+    home = args.home
+    cli = inside(home, "runtime/scripts/brain_os.py")
+    files = runtime_plan(home)
     for target, base in targets(args):
         for name in SKILLS:
             src = ROOT / "skills" / name

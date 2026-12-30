@@ -13,7 +13,7 @@
 
 [**Türkçe Kılavuz**](docs/guides/Brain-OS-TR.pdf) · [**English Guide**](docs/guides/Brain-OS-EN.pdf)
 
-v2.0.0  ·  Python 3.9+  ·  Standard library core  ·  Windows / macOS / Linux  ·  [MIT](LICENSE)
+v2.1.0  ·  Python 3.9+  ·  Standard library core  ·  Windows / macOS / Linux  ·  [MIT](LICENSE)
 
 </div>
 
@@ -30,6 +30,10 @@ Point both assistants at the same Brain OS home and give them the same project c
 | Can I reuse the exact file we delivered? | The finished file in `out/` | Archive it with `session close` and use the returned ID with `fetch`. |
 
 **You choose what gets saved.** Brain OS runs on demand. It does not record conversations, send prompts to a model or require a running server. Local search works offline. Your assistant still uses context when it reads results.
+
+**Will Codex remember on its own?** Codex can select a skill when a task matches it. Installing the skills alone does not make every chat read or write project memory. For consistent use, put the project code and your preferences in that project's `AGENTS.md`. The installer leaves that file alone. For example, adapt this rule to your project.
+
+> For LAB1, use `$brain-os` when starting a task. Read the project brief and recent decisions. Search for relevant notes before answering questions about earlier work. Save only confirmed decisions with a short reason, check for duplicates and verify the saved entry. Never store secrets or raw chats.
 
 <img src="docs/assets/workflow.svg" alt="Search the mirror, work in a separate workspace, archive in the vault, then reuse the result" width="100%">
 
@@ -159,7 +163,20 @@ Run `python scripts/brain_os.py` followed by a command. Add `--help` at any leve
 | `register` | Save a decision, skill, document, code module or media file |
 | `query` · `fetch` | Search by terms and retrieve one exact ID or pointer |
 | `sync` | Check local archives or reconcile Drive catalogs |
-| `status` · `doctor` | Show record counts and validate files, references and installed skills |
+| `status` · `doctor` | Show record counts or check and automatically repair recoverable local problems |
+
+### Automatic repair with doctor
+
+Run `python scripts/brain_os.py doctor` after an upgrade or when something is missing. A healthy run on an existing local home creates the first recovery copy. The CLI keeps one checksummed snapshot of local Markdown metadata under `recovery/`. Keep this folder private and back up the full home and vault separately.
+
+| Command | Behavior |
+|---|---|
+| `doctor --check-only` | Inspect without writing. Combine with `--deep` for a read-only integrity check. |
+| `doctor` or `doctor --repair` | Restore missing notes and indexes from the snapshot, rebuild the map, recreate session folders and restore missing runtime files when the original hashes match. |
+| `doctor --deep` | Also check file contents. Repair a damaged delivery in the default local vault only if both receipts agree and the original session output matches. Back up changed files under `recovery/backups/` before replacement. |
+| `doctor --workspace "../my-project"` | Restore missing skill files from a prior installation in the chosen workspace when their recorded hashes match. Existing custom edits are preserved. |
+
+Look for `[REPAIRED]` and `[BACKUP]` in the output. An unresolved problem returns `[ERROR]` and a nonzero exit code. A recreated folder contains no lost drafts. Without a verified source, restore your own backup. Doctor never repairs remote Drive files or changes personal assistant settings. Use `--online` to check Drive folder access.
 
 <details>
 <summary><b>Reusable files and search scopes</b></summary>
@@ -197,7 +214,7 @@ Tests use temporary directories and simulated Drive responses. They require no a
 
 [**Türkçe Kılavuz PDF**](docs/guides/Brain-OS-TR.pdf) · [**İngilizce Kılavuz PDF**](docs/guides/Brain-OS-EN.pdf)
 
-v2.0.0 · Python 3.9 ve üzeri · Temel işlevler için standart kütüphane yeterli · Windows / macOS / Linux · [MIT lisansı](LICENSE)
+v2.1.0 · Python 3.9 ve üzeri · Temel işlevler için standart kütüphane yeterli · Windows / macOS / Linux · [MIT lisansı](LICENSE)
 
 **Atilla Lab Brain OS**, kod yazan yapay zekâ ajanlarına kalıcı proje hafızası sağlayan açık kaynaklı bir Python komut satırı aracıdır. OpenAI Codex, Claude Code ve Google Antigravity, Agent Skills aracılığıyla bilgisayarındaki aynı Markdown notlarına, kararlara ve arşivlenmiş dosyalara erişebilir. Terminal komutu çalıştırabilen diğer asistanlar da aracı doğrudan kullanabilir.
 
@@ -212,6 +229,10 @@ v2.0.0 · Python 3.9 ve üzeri · Temel işlevler için standart kütüphane yet
 | Teslim ettiğimiz dosyanın aynısını kullanabilir miyim? | Tamamlanmış dosyayı `out/` klasörüne koy. | `session close` ile arşivle ve dönen kimliği `fetch` ile kullan. |
 
 **Neyin kaydedileceğini sen seçersin.** Brain OS komut verdiğinde çalışır. Sohbetlerini kaydetmez, yapay zekâ modellerine mesaj göndermez ve sürekli çalışan bir sunucu gerektirmez. Yerel arama çevrimdışı çalışır. Asistanın okuduğu sonuçlar yine de sohbetin bağlam penceresinde yer kaplar.
+
+**Codex kendiliğinden hatırlar mı?** Codex, görevle eşleşen bir beceriyi kendisi seçebilir. Becerileri kurmak, her sohbette proje hafızasının okunacağını veya yeni kararların kaydedileceğini garanti etmez. Aynı isteği tekrarlamamak için proje kodunu ve tercihlerini çalıştığın projenin `AGENTS.md` dosyasına bir kez yazabilirsin. Kurulum bu dosyayı değiştirmez. Aşağıdaki kuralı kendi projene uyarlayabilirsin.
+
+> LAB1 projesinde bir işe başlarken `$brain-os` becerisini kullan. Proje özetini ve son kararları oku. Önceki çalışmalarla ilgili soruları yanıtlamadan önce ilgili notları ara. Yalnızca kesinleşen kararları kısa gerekçeleriyle kaydet. Aynı kararı iki kez yazma ve kaydın oluştuğunu doğrula. Gizli bilgileri ve sohbet dökümlerini saklama.
 
 ### Hızlı başlangıç
 
@@ -339,7 +360,20 @@ python scripts/brain_os.py doctor --deep
 | `register` | Karar, beceri, belge, kod modülü veya medya dosyası kaydeder. |
 | `query` · `fetch` | Anahtar sözcüklerle arama yapar ve tam kimliğini veya konumunu verdiğin kaynağı getirir. |
 | `sync` | Yerel arşivleri kontrol eder veya Google Drive kataloglarını eşitler. |
-| `status` · `doctor` | Kayıt sayılarını gösterir, dosyaları, başvuruları ve kurulu becerileri doğrular. |
+| `status` · `doctor` | Kayıt sayılarını gösterir veya sistemi denetleyip güvenle giderilebilen yerel sorunları otomatik onarır. |
+
+#### Doctor ile otomatik onarım
+
+Sürümü güncelledikten sonra veya bir şey eksikse `python scripts/brain_os.py doctor` çalıştır. Mevcut yerel kurulumunda ilk başarılı denetim bir kurtarma kopyası oluşturur. Brain OS, yerel Markdown kayıtlarının son kopyasını bütünlük bilgisiyle birlikte `recovery/` klasöründe tutar. Bu klasörü gizli tut. Veri klasörünün ve arşivinin ayrıca yedeğini al.
+
+| Komut | Ne yapar? |
+|---|---|
+| `doctor --check-only` | Dosyalara yazmadan denetim yapar. İçerikleri de denetlemek için `--deep` ekle. |
+| `doctor` veya `doctor --repair` | Eksik not ve dizin dosyalarını kurtarma kopyasından geri getirir. Ana haritayı yeniler, oturum klasörlerini oluşturur ve doğrulayabildiği eksik program dosyalarını geri yükler. |
+| `doctor --deep` | Dosyaların içeriğini de kontrol eder. Varsayılan yerel arşivdeki teslimi yalnızca iki doğrulama kaydı birbiriyle ve oturumun orijinal çıktısıyla eşleşirse onarır. Değişmiş dosyaları yenilemeden önce `recovery/backups/` altında yedekler. |
+| `doctor --workspace "../my-project"` | Seçtiğin projede daha önce kurulmuş, eksik beceri dosyalarını kayıtlı özetleri eşleşirse geri yükler. Kişisel düzenlemelerini korur. |
+
+Çıktıda `[REPAIRED]` onarılan öğeleri, `[BACKUP]` yedek konumunu gösterir. Çözülemeyen bir sorun varsa komut `[ERROR]` mesajıyla ve sıfırdan farklı bir çıkış koduyla sonlanır. Klasörün yeniden oluşturulması silinmiş taslakları geri getirmez. Doğrulanmış kaynak yoksa kendi yedeğini kullan. Doctor, Drive’daki dosyaları veya kişisel asistan ayarlarını değiştirmez. Drive klasörlerine erişimi kontrol etmek için `--online` ekle.
 
 <details>
 <summary><b>Yeniden kullanılabilir dosyalar ve arama kapsamları</b></summary>

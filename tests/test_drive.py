@@ -189,3 +189,17 @@ class Remote(Case):
             self.call("doctor", "--online")
         with patch.object(drive, "executable", return_value=None):
             self.call("doctor", fail=True)
+
+    def test_doctor_stays_local_and_does_not_replace_cloud_data(self):
+        self.project()
+        self.logs.clear()
+        (self.m / "_MASTER_MAP.md").unlink()
+        with patch.object(drive, "executable", return_value="test"):
+            self.call("doctor", "--deep")
+            self.assertFalse(self.logs)
+            self.assertFalse((self.home / "recovery/mirror.json").exists())
+            index = self.m / "docs/IDX_DOCS.md"
+            index.unlink()
+            self.call("doctor", fail=True)
+            self.assertFalse(index.exists())
+            self.assertFalse(self.logs)

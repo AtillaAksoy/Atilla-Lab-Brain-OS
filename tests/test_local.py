@@ -254,8 +254,12 @@ class Local(Case):
         put(s / "out/file.txt", "AAAA")
         self.close(uid)
         put(next(self.v.rglob("file.txt")), "BBBB")
-        self.call("doctor", "--deep", fail=True)
+        self.call("doctor", "--deep", "--check-only", fail=True)
         self.call("sync", fail=True)
+        self.assertIn("[REPAIRED]", self.call("doctor", "--deep"))
+        self.assertEqual(core.read(next(self.v.rglob("file.txt"))), "AAAA")
+        self.assertEqual(core.read(next((self.home / "recovery/backups").rglob("file.txt"))), "BBBB")
+        self.call("sync")
 
     def test_verified_cleanup_and_protected_drafts(self):
         self.project()

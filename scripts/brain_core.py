@@ -14,7 +14,7 @@ import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 ROOT = Path(__file__).resolve().parents[1]
 KINDS = {
     "skill": ("skills/IDX_SKILLS.md", "SKL", "shared/skills"),
@@ -221,6 +221,7 @@ def load(home):
     require(path.is_file(), f"No config at {home}. Run init first.")
     cfg = json.loads(read(path))
     require(isinstance(cfg, dict) and cfg.get("backend") in ("gdrive", "local"), "Invalid config.")
+    require(Path(cfg["home"]) == home, "Unexpected home. Check config.json.")
     for key, name in (("mirror_dir", "mirror"), ("workspaces_dir", "workspaces")):
         require(Path(cfg[key]) == inside(home, name), f"Unexpected {key}. Check config.json.")
     require(Path(cfg["vault_dir"]).is_absolute(), "Expected absolute vault path.")

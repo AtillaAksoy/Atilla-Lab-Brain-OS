@@ -5,6 +5,8 @@ description: Find and reuse registered Brain OS project work, previously saved d
 
 # Brain OS
 
+For inspection or read-only requests, use `doctor --check-only` throughout. Regular `doctor` can repair local data. Use `--workspace PATH` only for a requested repair of that workspace. Report backups, repairs and unresolved errors.
+
 Use the installed CLI prefix in this file. On Windows PowerShell use `& "<PYTHON>" "<BRAIN_OS_CLI>" --home "<BRAIN_OS_HOME>"`. On a POSIX shell use `"<PYTHON>" "<BRAIN_OS_CLI>" --home "<BRAIN_OS_HOME>"`. If placeholders are unresolved, run `python scripts/brain_os.py` from the source checkout. Run `doctor` first. If the home is absent, ask which location to initialize. Never install other integrations implicitly.
 
 1. Run `project list` and select the user's exact project. Read its brief, playbook and recent decisions. For a new project use brain-project-architect.

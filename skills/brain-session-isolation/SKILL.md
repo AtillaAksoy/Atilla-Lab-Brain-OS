@@ -5,6 +5,8 @@ description: Start, resume, verify and close an isolated Brain OS work session. 
 
 # Brain OS sessions
 
+For inspection or read-only requests, use `doctor --check-only` throughout. Regular `doctor` can repair local data. Report backups, repairs and unresolved errors.
+
 Use the installed CLI prefix in this file. On Windows PowerShell use `& "<PYTHON>" "<BRAIN_OS_CLI>" --home "<BRAIN_OS_HOME>"`. On a POSIX shell use `"<PYTHON>" "<BRAIN_OS_CLI>" --home "<BRAIN_OS_HOME>"`. If placeholders are unresolved, run `python scripts/brain_os.py` from the source checkout. Run `doctor` first. If the home is absent, ask which location to initialize. Never install other integrations implicitly.
 
 1. Use `session list --active-only` to locate a known task or `session start --project YT1 --task intro --chat-id tab-a` with the chosen project. Save the exact SES ID and Session Dir.
