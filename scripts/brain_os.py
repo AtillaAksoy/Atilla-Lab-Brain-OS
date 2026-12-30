@@ -11,6 +11,7 @@ import secrets
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -20,6 +21,7 @@ import brain_drive as drive
 import brain_install as agents
 import brain_memory as memory
 import brain_repair as repair
+import brain_transactions as tx
 from brain_core import (
     BrainError, KEY, KINDS, PROJECT_FILES, ROOT, ROW, SESSIONS, VERSION, append, atomic, clean, code,
     contents, digest, disjoint, fold, inside, line, linked, load, locked, new_id, now, read, records,
@@ -109,9 +111,12 @@ def cmd_init(args):
         rel = p.relative_to(ROOT / "templates/mirror").as_posix()
         out = inside(m, rel)
         if not out.exists() and rel != "_MASTER_MAP.md":
+            if backend == "gdrive" and rel in gd.get("synced", {}):
+                print(f"[WARNING] Missing synced catalog {rel}. Run sync to restore it.")
+                continue
             atomic(out, read(p))
             if backend == "gdrive" and rel != SESSIONS:
-                gd.setdefault("synced", {}).setdefault(rel, digest(out))
+                gd.setdefault("seeds", {}).setdefault(rel, digest(out))
     map_file(cfg)
     save(home, cfg)
     print(f"[OK] Brain OS {VERSION} | {backend} | {home}")
@@ -121,7 +126,7 @@ def cmd_install(args):
     agents.check_plan(args)
     cmd_init(args)
     agents.install(args)
-    agents.inspect(args.home)
+    agents.inspect(args.home, args.workspace)
 
 
 def update(home, cfg, paths=(), sessions=False):
@@ -238,38 +243,91 @@ def resolve_session(cfg, token):
     candidates = [r for r in rows(index) if len(r) == 6 and token in (r[0], r[5], Path(r[5]).name)]
     require(len(candidates) == 1, "Use an exact, unique session ID, folder name or full path.")
     row = candidates[0]
-    require(row[3] == "ACTIVE", "This session is already closed.")
+    require(row[3] == "ACTIVE" or any(item["receipt"].get("session") == row[0]
+            for item in tx.pending(Path(cfg["home"]))), "This session is already closed.")
     folder = session_path(cfg, row)
     return index, row, folder
 
 
-def deliver(cfg, folder, key, suffix, out, metadata):
-    month = now().strftime("%Y-%m")
+def deliver(args, cfg, folder, key, suffix, out, metadata, pending):
+    month = metadata["DATE_ISO"][:7]
+    require(re.fullmatch(r"\d{4}-\d{2}", month), "Invalid delivery date.")
     basename = key + "__" + suffix
     rel = f"projects/{folder}/deliverables/{month}/{basename}"
-    if cfg["backend"] == "gdrive":
-        parent = cfg["gdrive"]["projects_fid"]
-        for component in (folder, "deliverables", month):
-            parent = drive.folder(parent, component)
-        container = drive.folder(parent, basename, exclusive=True)
-        pointer = f"gdrive://{container}"
+    cloud = cfg["backend"] == "gdrive"
+    uid = metadata["SESSION_ID"]
+    if pending:
+        receipt = pending["receipt"]
+        require(receipt["session"] == uid and key.startswith(metadata["CODE"] + "-"),
+                "Pending delivery identity changed.")
+    else:
+        receipt = {"session": uid, "key": key, "pointer": None, "manifest": contents(out)}
+
+    if cloud:
+        if not receipt["pointer"]:
+            require(contents(out) == receipt["manifest"], "Output changed since the interrupted upload.")
+            retry = bool(pending)
+            if not pending:
+                pending = tx.prepare(args, receipt, metadata, metadata["DATE_ISO"])
+            metadata = dict(pending["meta"])
+            parent = cfg["gdrive"]["projects_fid"]
+            for component in (folder, "deliverables", month):
+                parent = drive.folder(parent, component)
+            container = drive.folder(parent, basename, exclusive=not retry)
+            metadata["POINTER"] = f"gdrive://{container}"
+            meta = render("project/meta.md.tpl", metadata)
+        else:
+            container = pointer_path(cfg, receipt["pointer"])
+            require(isinstance(container, str) and drive.info(container)["name"] == basename,
+                    "Interrupted Drive destination changed.")
+            meta = pending["meta"]
     else:
         pointer = f"vault://{rel}"
-    metadata["POINTER"] = pointer
-    meta = render("project/meta.md.tpl", metadata)
+        if pending:
+            require(receipt["pointer"] == pointer, "Inconsistent delivery destination.")
+            meta = pending["meta"]
+        else:
+            require(not inside(Path(cfg["vault_dir"]), rel).exists(), "Delivery destination exists.")
+            metadata["POINTER"] = pointer
+            meta = render("project/meta.md.tpl", metadata)
+
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         stage = Path(tmp) / "payload"
         verified_copy(out, stage)
-        atomic(stage / "meta.md", meta)
+        if not (stage / "meta.md").exists():
+            atomic(stage / "meta.md", meta)
         manifest = contents(stage)
-        if cfg["backend"] == "gdrive":
+        if receipt["pointer"]:
+            require(manifest == receipt["manifest"], "Interrupted delivery differs from out/. Review manually.")
+        elif cloud:
+            require({p: v for p, v in manifest.items() if p != "meta.md"} == receipt["manifest"],
+                    "Output changed before upload.")
+            tx.bind_remote(args.home, pending, metadata["POINTER"], manifest, meta)
+        else:
+            receipt.update(pointer=pointer, manifest=manifest)
+            tx.prepare(args, receipt, meta, metadata["DATE_ISO"])
+        if cloud:
             drive.upload_tree(stage, container)
         else:
-            verified_copy(stage, inside(Path(cfg["vault_dir"]), rel))
-    with (out / "meta.md").open("x", encoding="utf-8", newline="\n") as f:
-        f.write(meta)
+            tx.publish_local(Path(cfg["vault_dir"]), stage, receipt)
+    if not (out / "meta.md").exists():
+        repair.create_file(out / "meta.md", meta.encode("utf-8"))
     require(contents(out) == manifest, "Output changed during archival. Cleanup stopped.")
-    return pointer, manifest
+    return receipt
+
+
+def append_once(mirror, target, entry, receipt):
+    """A retry after a successful append must use the original shard, even if full."""
+    matches = [ptr for key, ptr in records(mirror) if key == receipt["key"]]
+    if matches:
+        require(matches == [receipt["pointer"]], "Interrupted catalog entry conflicts. Review both copies.")
+        for path in drive.local_catalogs(mirror):
+            if path.parent.parent == mirror and any(r[0].upper() == receipt["key"]
+                    and r[-1] == receipt["pointer"] for r in rows(path)):
+                return path
+        raise BrainError("Existing entry is outside the managed catalogs. Review before resuming.")
+    append(target, entry)
+    return target
 
 
 def cmd_session_close(args):
@@ -280,26 +338,34 @@ def cmd_session_close(args):
     p = project(m, name)
     out = inside(session, "out")
     scratch = inside(session, "scratch")
-    require(out.is_dir() and not (out / "meta.md").exists(), "Missing out/ or reserved out/meta.md already exists.")
-    files = [f for f in tree(out) if f.is_file()]
+    pending = tx.resume(args, row[0])
+    require(out.is_dir() and (pending or not (out / "meta.md").exists()),
+            "Missing out/ or reserved out/meta.md already exists. Check the original delivery.")
+    files = [f for f in tree(out) if f.is_file() and f != out / "meta.md"]
     require(files or args.milestone, "No files in out/. Use --milestone for an intentional note.")
     require(not args.milestone or (not files and not args.purge_scratch), "Milestones require empty out/ and no purge.")
     if args.purge_scratch:
         list(tree(scratch))
-    key = new_id(m, name, args.key)
+    key = pending["receipt"]["key"] if pending else new_id(m, name, args.key)
     title = clean(args.title)
     label = tags(args.tags)
     kind = "milestone" if args.milestone else clean(args.deliverable_type)
     state = "NOTE" if args.milestone else clean(args.status).upper()
     listing = "\n".join(f"- `{f.relative_to(out).as_posix()}` ({f.stat().st_size} bytes) SHA-256 `{digest(f)}`" for f in files)
-    metadata = dict(KEY=key, CODE=name, STATUS=state, DATE_ISO=stamp(), SESSION_ID=row[0],
+    date = pending["date"] if pending else stamp()
+    metadata = dict(KEY=key, CODE=name, STATUS=state, DATE_ISO=date, SESSION_ID=row[0],
                     TAGS=label, TITLE=title, FILES_LIST=listing or "- Milestone", BOM_NOTES=clean(args.bom or "none"))
-    target = shard(m, f"content/IDX_{name}_{now().year}.md", cfg["lazy_shard_max_rows"])
-    pointer, manifest = deliver(cfg, p.name, key, slug(title)[:70], out, metadata)
-    receipt = {"session": row[0], "key": key, "pointer": pointer, "manifest": manifest}
+    target = shard(m, f"content/IDX_{name}_{date[:4]}.md", cfg["lazy_shard_max_rows"])
+    receipt = deliver(args, cfg, p.name, key, slug(title)[:70], out, metadata, pending)
+    pointer = receipt["pointer"]
     remember(args.home, receipt)
-    append(target, line(key, now().strftime("%y%m%d"), kind, state, label, title, pointer))
-    atomic(session / ".receipt.json", json.dumps(receipt, ensure_ascii=False, indent=2))
+    entry = line(key, date[2:10].replace("-", ""), kind, state, label, title, pointer)
+    target = append_once(m, target, entry, receipt)
+    local = inside(session, ".receipt.json")
+    if local.exists():
+        require(json.loads(read(local)) == receipt, "Session receipt changed. Review manually.")
+    else:
+        atomic(local, json.dumps(receipt, ensure_ascii=False, indent=2))
     original = read(index)
     require(original.count(line(*row)) == 1, "Session record changed.")
     new = row.copy()
@@ -307,6 +373,7 @@ def cmd_session_close(args):
     atomic(index, original.replace(line(*row), line(*new)))
     map_file(cfg)
     update(args.home, cfg, [target], sessions=True)
+    tx.pending_path(args.home, key).unlink()
     print(f"[OK] Closed {row[0]} | {key} | {pointer}")
     if args.purge_scratch:
         for path in tree(scratch):
@@ -315,8 +382,7 @@ def cmd_session_close(args):
         print("[OK] Purged scratch/ only.")
 
 
-def cmd_session_clean(args):
-    """Cleanup is explicit. Only byte-identical, archived work and outputs are eligible."""
+def cleanup_plan(args):
     cfg = load(args.home)
     m = Path(cfg["mirror_dir"])
     candidates = [r for r in rows(inside(m, SESSIONS))
@@ -327,7 +393,27 @@ def cmd_session_clean(args):
     require(receipt["session"] == args.session, "Receipt mismatch.")
     hits = [ptr for k, ptr in records(m) if k == receipt["key"]]
     require(hits == [receipt["pointer"]], "Archive pointer missing or ambiguous.")
-    archive_ref = pointer_path(cfg, hits[0])
+    central = tx.receipt_for(args.home, receipt["key"], hits[0])
+    require(central is None or central == receipt, "Receipts disagree. Cleanup stopped.")
+    return session, receipt, pointer_path(cfg, hits[0])
+
+
+def cmd_session_clean(args):
+    """Avoid holding the writer lock during a remote read-only verification."""
+    purge = args.purge_scratch or args.purge_work or args.purge_out
+    with locked(args.home):
+        plan = cleanup_plan(args)
+        session, receipt, archive_ref = plan
+        if not isinstance(archive_ref, str) or purge:
+            return verify_and_clean(args, session, receipt, archive_ref)
+    with tempfile.TemporaryDirectory() as tmp:
+        drive.fetch(archive_ref, Path(tmp), receipt["manifest"])
+    with locked(args.home):
+        require(cleanup_plan(args) == plan, "Session changed during verification. Retry.")
+    print("[OK] Verified archive. No cleanup requested.")
+
+
+def verify_and_clean(args, session, receipt, archive_ref):
     with tempfile.TemporaryDirectory() as tmp:
         restored = drive.fetch(archive_ref, Path(tmp)) if isinstance(archive_ref, str) else archive_ref
         expected = contents(restored)
@@ -356,45 +442,61 @@ def cmd_session_clean(args):
 
 def remember(home, receipt):
     path = inside(home, "receipts/" + receipt["key"] + ".json")
-    require(not path.exists(), "Archive receipt already exists. Check the catalog before reusing an ID.")
-    atomic(path, json.dumps(receipt, ensure_ascii=False, indent=2))
-
-
-def manifest_for(home, key, pointer):
-    if not KEY.fullmatch(key):
-        return None
-    path = inside(home, "receipts/" + key + ".json")
     if path.exists():
-        receipt = json.loads(read(path))
-        require(receipt["key"] == key and receipt["pointer"] == pointer, "Receipt and catalog disagree.")
-        return receipt["manifest"]
-    return None
+        require(json.loads(read(path)) == receipt, "Existing archive receipt differs. Review the catalog.")
+    else:
+        atomic(path, json.dumps(receipt, ensure_ascii=False, indent=2))
+    tx.track(home, receipt["key"], receipt["pointer"], path)
 
 
-def archive(cfg, source, location, key):
+def archive(args, cfg, source, location, key, pending):
     path = Path(source).expanduser().absolute()
     require(path.exists(), f"Missing source: {path}")
     name = key + "__" + slug(path.stem)[:75] + (path.suffix if path.is_file() else "")
     rel = f"{location}/{name}"
     clean(rel)
+    manifest = contents(path)
     if cfg["backend"] == "local":
-        dst = inside(Path(cfg["vault_dir"]), rel)
-        verified_copy(path, dst)
-        return "vault://" + rel
-    list(tree(path))
+        vault = Path(cfg["vault_dir"])
+        dst = inside(vault, rel)
+        disjoint(path, dst)
+        receipt = {"key": key, "pointer": "vault://" + rel, "manifest": manifest}
+        if pending:
+            require(pending["receipt"] == receipt, "Source changed since the interrupted registration.")
+        else:
+            require(not dst.exists(), "File already archived.")
+            tx.prepare(args, receipt)
+        tx.publish_local(vault, path, receipt)
+        return receipt
+    retry = bool(pending)
+    if not pending:
+        pending = tx.prepare(args, {"key": key, "pointer": None, "manifest": manifest})
+    receipt = pending["receipt"]
+    require(receipt["manifest"] == manifest, "Source changed since the interrupted upload.")
     parent = cfg["gdrive"]["shared_assets_fid"]
     for component in location.split("/")[1:]:
         parent = drive.folder(parent, component)
+    existing = drive.children(parent).get(name)
+    require(not existing or retry, "File already archived.")
+    if receipt["pointer"]:
+        require(existing and receipt["pointer"] == "gdrive://" + existing["id"], "Remote archive changed.")
     if path.is_dir():
-        item = drive.folder(parent, name, exclusive=True)
+        item = drive.folder(parent, name, exclusive=not retry)
+        if not receipt["pointer"]:
+            tx.bind_remote(args.home, pending, "gdrive://" + item, manifest)
         drive.upload_tree(path, item)
     else:
-        require(name not in drive.children(parent), "File already archived.")
-        with tempfile.TemporaryDirectory() as tmp:
-            outbound = inside(Path(tmp), name)
-            verified_copy(path, outbound)
-            item = drive.send(outbound, parent)
-    return "gdrive://" + item
+        if existing:
+            item = drive.verify_file(path, existing)
+        else:
+            with tempfile.TemporaryDirectory() as tmp:
+                outbound = inside(Path(tmp), name)
+                verified_copy(path, outbound)
+                item = drive.send(outbound, parent)
+        if not receipt["pointer"]:
+            tx.bind_remote(args.home, pending, "gdrive://" + item, manifest)
+    require(contents(path) == manifest, "Source changed during upload.")
+    return receipt
 
 
 def pointer_path(cfg, pointer):
@@ -420,7 +522,8 @@ def cmd_register(args):
     else:
         require(bool(args.file) != bool(args.pointer), "Use exactly one of --file or --pointer.")
         base, prefix, location = KINDS[args.kind]
-        key = new_id(m, prefix, args.id)
+        pending = tx.resume(args) if args.file else None
+        key = pending["receipt"]["key"] if pending else new_id(m, prefix, args.id)
         target = shard(m, base, cfg["lazy_shard_max_rows"])
         fields = {"skill": (), "doc": (args.subtype or "spec",),
                   "video": (args.ar or "unknown", args.dur or "unknown", args.subtype or "clip"),
@@ -430,10 +533,9 @@ def cmd_register(args):
                   "code": (args.subtype or "unknown", args.props or "unknown")}[args.kind]
         line(key, name, *fields, label, desc)
         if args.file:
-            pointer = archive(cfg, args.file, location, key)
-            if pointer.startswith("vault://"):
-                remember(args.home, {"key": key, "pointer": pointer,
-                                     "manifest": contents(pointer_path(cfg, pointer))})
+            receipt = archive(args, cfg, args.file, location, key, pending)
+            pointer = receipt["pointer"]
+            remember(args.home, receipt)
         else:
             pointer = clean(args.pointer)
             if re.fullmatch(r"[A-Za-z0-9_-]{25,}", pointer):
@@ -441,11 +543,18 @@ def cmd_register(args):
             ref = pointer_path(cfg, pointer)
             if isinstance(ref, str):
                 drive.info(ref)
+            else:
+                pointer = "vault://" + ref.resolve().relative_to(Path(cfg["vault_dir"])).as_posix()
         row = line(key, name, *fields, label, desc, pointer)
-    append(target, row)
+    if args.file:
+        target = append_once(m, target, row, receipt)
+    else:
+        append(target, row)
     if args.kind != "decision":
         map_file(cfg)
     update(args.home, cfg, [target])
+    if args.file:
+        tx.pending_path(args.home, key).unlink()
     print(f"[OK] {row}")
 
 
@@ -467,7 +576,12 @@ def scope_files(m, scope, name):
 
 def matching(m, scope, name, raw):
     phrase = fold(raw)
+    # Turkish I/ı and İ/i are distinct. Keep normal Unicode matches first.
+    def turkish(value):
+        return fold(unicodedata.normalize("NFC", value).replace("I", "ı").replace("İ", "i"))
+    localized = turkish(raw)
     words = set(re.findall(r"[^\s,|]+", phrase))
+    tr_words = set(re.findall(r"[^\s,|]+", localized))
     require(words, "Provide a search term.")
     for path in scope_files(m, scope, name):
         rel = path.relative_to(m).as_posix()
@@ -486,8 +600,11 @@ def matching(m, scope, name, raw):
                     continue
             txt = fold(s)
             hits = sum(w in txt for w in words)
-            if hits:
-                score = hits * 10 + 2 * (phrase in txt) + record
+            tr = turkish(s)
+            tr_hits = sum(w in tr for w in tr_words)
+            if hits or tr_hits:
+                score = max(hits * 10 + 2 * (phrase in txt),
+                            tr_hits * 10 + 2 * (localized in tr) - 1) + record
                 yield (-score, rel, idx, s)
 
 
@@ -512,47 +629,79 @@ def cmd_query(args):
             print(f"[{hit['shard']}:{hit['line']}] {hit['record']}")
 
 
-def cmd_fetch(args):
+def fetch_plan(args):
     cfg = load(args.home)
     pointer = args.target.strip()
-    expected = None
+    catalog = list(records(Path(cfg["mirror_dir"])))
     if not pointer.startswith(("vault://", "gdrive://")):
-        matches = [ptr for key, ptr in records(Path(cfg["mirror_dir"])) if key == pointer.upper()]
+        matches = [ptr for key, ptr in catalog if key == pointer.upper()]
         require(len(matches) <= 1, "Ambiguous ID. Use the exact pointer.")
         if not matches and re.fullmatch(r"[A-Za-z0-9_-]{25,}", pointer) and not KEY.fullmatch(pointer):
             matches = ["gdrive://" + pointer]
         require(matches, f"Unknown ID: {pointer}")
         pointer = matches[0]
-        expected = manifest_for(args.home, args.target.strip().upper(), pointer)
+    expected = tx.resolve_manifest(args.home, catalog, pointer, Path(cfg["vault_dir"]))
     source = pointer_path(cfg, pointer)
     dest = Path(args.dest).expanduser().resolve()
     for area in ("mirror_dir", "vault_dir"):
         protect = Path(cfg[area]).resolve()
         require(dest != protect and protect not in dest.parents, "Choose a work directory outside storage.")
-    dest.mkdir(exist_ok=True, parents=True)
+    return source, dest, expected
+
+
+def cmd_fetch(args):
+    with locked(args.home):
+        plan = fetch_plan(args)
+        source, dest, expected = plan
+        if expected is None:
+            print("[WARNING] No historical receipt. This copy cannot verify the original version.", file=sys.stderr)
+        dest.mkdir(exist_ok=True, parents=True)
+        if not isinstance(source, str):
+            if expected is not None:
+                require(contents(source) == expected, "Archive differs from receipt. Restore a verified backup.")
+            target = inside(dest, source.name)
+            verified_copy(source, target)
     if isinstance(source, str):
-        target = drive.fetch(source, dest, expected)
-    else:
-        if expected is not None:
-            require(contents(source) == expected, "Archive differs from receipt. Restore a verified backup.")
-        target = inside(dest, source.name)
-        verified_copy(source, target)
-    print(f"[OK] {target}")
+        # Downloads can take minutes. Only publish after a locked re-check of
+        # the ID, pointer, receipt and destination, including session paths.
+        with tempfile.TemporaryDirectory() as tmp:
+            staged = drive.fetch(source, Path(tmp), expected)
+            with locked(args.home):
+                require(fetch_plan(args) == plan, "Archive changed during download. Retry.")
+                target = inside(dest, staged.name)
+                verified_copy(staged, target)
+    print(f"[{'OK' if expected is not None else 'UNVERIFIED'}] {target}")
 
 
 def audit(cfg, deep=False, doctor=None, closed=None):
     m = Path(cfg["mirror_dir"])
     entries = list(records(m))
+    known = tx.ledger(Path(cfg["home"]))
     seen = set()
     for key, ptr in entries:
         require(key not in seen, f"Duplicate ID {key}. Use exact pointers until resolved.")
         seen.add(key)
+    require(known.keys() <= seen, "Tracked archive missing from catalog. Restore the catalog before writing.")
     for key, ptr in entries:
+        receipt = tx.receipt_for(Path(cfg["home"]), key, ptr, known)
+        if not receipt and deep:
+            print(f"[UNVERIFIED] No historical receipt for {key}.")
+        if receipt and doctor and deep and receipt.get("session") in closed:
+            folder, _ = closed[receipt["session"]]
+            local = inside(folder, ".receipt.json")
+            if not local.exists():
+                output = inside(folder, "out")
+                require(output.is_dir() and contents(output) == receipt["manifest"]
+                        and "meta.md" in receipt["manifest"] and ptr.startswith("vault://")
+                        and contents(pointer_path(cfg, ptr)) == receipt["manifest"],
+                        f"Missing session receipt for {key}. Restore a trusted backup.")
+                doctor.missing(local, json.dumps(receipt, ensure_ascii=False, indent=2).encode("utf-8"))
+            require(json.loads(read(local)) == receipt, f"Session receipt mismatch for {key}.")
         if ptr.startswith("vault://"):
             if doctor and doctor.delivery(key, ptr, closed, deep):
                 continue  # Already verified against the complete manifest.
             item = pointer_path(cfg, ptr)
-            expected_manifest = manifest_for(Path(cfg["home"]), key, ptr) if deep else None
+            expected_manifest = receipt["manifest"] if deep and receipt else None
             if expected_manifest is not None:
                 require(contents(item) == expected_manifest, f"Archive differs: {key}")
             elif deep and item.is_dir() and (item / "meta.md").is_file():
@@ -560,6 +709,12 @@ def audit(cfg, deep=False, doctor=None, closed=None):
                     require(digest(inside(item, name)) == expected, f"Archive differs: {name}")
         else:
             drive.fid(pointer_path(cfg, ptr))
+    if doctor and not doctor.check_only and deep:
+        # Carry forward recorded 2.2 expectations, including offline cloud receipts.
+        for key, ptr in entries:
+            path = inside(Path(cfg["home"]), "receipts/" + key + ".json") if KEY.fullmatch(key) else None
+            if key not in known and path and path.is_file():
+                tx.track(Path(cfg["home"]), key, ptr, path, known)
     return len(seen)
 
 
@@ -590,6 +745,10 @@ def cmd_doctor(args):
     require(sys.version_info >= (3, 9), "Python >= 3.9 required.")
     doctor = repair.Doctor(args, cfg)
     doctor.storage()
+    for item in tx.pending(args.home):
+        rec = item["receipt"]
+        task = "session close " + rec["session"] if "session" in rec else "register"
+        raise BrainError(f"Interrupted {task} for {rec['key']}. Retry with the same options. Originals retained.")
     m = Path(cfg["mirror_dir"])
     projects = {}
     for p in inside(m, "projects").iterdir():
@@ -612,6 +771,8 @@ def cmd_doctor(args):
             folder = session_folder(cfg, row)
             doctor.missing(inside(folder, "SESSION_CONTEXT.md"), context_text(projects[name], row).encode("utf-8"))
             session_path(cfg, row)
+            require(not (folder / "out/meta.md").exists(),
+                    f"Possible incomplete delivery {uid}. Preserve out/meta.md and inspect the archive.")
             for sub in ("scratch", "work", "out"):
                 doctor.directory(inside(folder, sub))
         else:
@@ -625,10 +786,10 @@ def cmd_doctor(args):
         if args.online:
             for key in drive.LAYOUT:
                 require(drive.info(cfg["gdrive"][key])["mimeType"] == drive.FOLDER, "Missing Drive folder.")
-    doctor.installation(args.workspace)
+    doctor.installation(args.workspace, args.all_workspaces)
     count = audit(cfg, args.deep, doctor, closed)
     if not args.check_only:
-        repair.checkpoint(args.home)
+        repair.checkpoint(args.home, doctor.reviewed)
     outcome = "check only" if args.check_only else f"{doctor.changes} repaired"
     print(f"[OK] Brain OS {VERSION} | Python {sys.version.split()[0]} | {cfg['backend']} | {count} records | {outcome}")
 
@@ -756,7 +917,9 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--check-only", action="store_true", help="Report problems without writing files")
     mode.add_argument("--repair", dest="check_only", action="store_false", help="Enable automatic repair (default)")
     sp_doc.set_defaults(check_only=False)
-    sp_doc.add_argument("--workspace", help="Also restore missing, previously installed skills in this workspace")
+    scope = sp_doc.add_mutually_exclusive_group()
+    scope.add_argument("--all-workspaces", action="store_true", help="Include unavailable workspace installations in the audit")
+    scope.add_argument("--workspace", help="Also restore missing, previously installed skills in this workspace")
     sp_doc.add_argument("--online", action="store_true", help="Inspect Drive folder metadata")
     sp_doc.add_argument("--deep", action="store_true", help="Check file hashes and recover verified local deliveries")
     sp_doc.set_defaults(func=cmd_doctor)
@@ -766,22 +929,29 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    if args.home is not None and not args.home.strip():
+        print("[ERROR] Empty --home.", file=sys.stderr)
+        return 1
     args.home = resolve_home(args.home)
     try:
         if args.func == cmd_doctor and not args.check_only:
             require((args.home / "config.json").is_file(), "No config. Check --home or initialize a new home.")
             with locked(args.home):
                 args.func(args)
+        elif args.func in (cmd_fetch, cmd_session_clean):
+            require((args.home / "config.json").is_file(), "Run init first.")
+            args.func(args)
         elif args.func in (cmd_init, cmd_install, cmd_project_create, cmd_session_start,
-                          cmd_session_close, cmd_session_clean, cmd_register, cmd_sync, cmd_fetch):
+                          cmd_session_close, cmd_register, cmd_sync):
             require(args.func in (cmd_init, cmd_install) or (args.home / "config.json").is_file(), "Run init first.")
             with locked(args.home):
-                writes_catalog = args.func not in (cmd_session_clean, cmd_fetch)
-                if writes_catalog:
-                    repair.preflight(args.home)
+                repair.preflight(args.home, allow_cloud_recovery=args.func in (cmd_init, cmd_install, cmd_sync))
+                if args.func in (cmd_session_close, cmd_project_create, cmd_register):
+                    cfg = load(args.home)
+                    if cfg["backend"] == "gdrive":
+                        drive.before_write(cfg)
                 args.func(args)
-                if writes_catalog:
-                    repair.checkpoint(args.home)
+                repair.checkpoint(args.home)
         else:
             args.func(args)
         return 0

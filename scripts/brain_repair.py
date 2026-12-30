@@ -11,6 +11,7 @@ from pathlib import Path
 
 import brain_drive as drive
 import brain_install as agents
+import brain_workspace as workspace_rules
 from brain_core import (
     KEY, KINDS, ROW, SESSIONS, atomic, contents, digest, inside, linked, load, read,
     require, verified_copy,
@@ -48,31 +49,55 @@ def saved_files(home, cfg):
 
 
 def check_rows(rel, original, current):
-    """Generated indexes are append-only by ID. Project notes are user-editable."""
-    if rel.startswith("projects/") or current == original:
+    """Protect editable notes without accepting an empty or cut-off replacement."""
+    if current == original:
+        return
+    if rel.startswith("projects/"):
+        old = original.replace("\r\n", "\n").rstrip()
+        new = current.replace("\r\n", "\n").rstrip()
+        require(new and not (len(new) < len(old) and old.startswith(new)),
+                f"Possible truncated project note: {rel}. Review the saved copy before writing.")
         return
 
-    def ids(text):
-        return {row[1] for raw in text.splitlines() if (row := ROW.match(raw.strip()))}
+    def entries(text):
+        return [raw.strip() for raw in text.splitlines() if ROW.match(raw.strip())]
 
-    require(current.strip() and ids(original) <= ids(current),
-            f"Catalog lost records: {rel}. Run doctor or review the backup before writing.")
+    prior, actual = entries(original), entries(current)
+    require(current.strip() and len(actual) >= len(prior),
+            f"Catalog lost records: {rel}. Run doctor before writing.")
+    for before, after in zip(prior, actual):
+        if before != after:
+            fields = before.split(" | ")
+            require(rel == SESSIONS and len(fields) == 6 and fields[3] == "ACTIVE"
+                    and " | ".join(fields[:3] + ["CLOSED"] + fields[4:]) == after,
+                    f"Changed catalog row: {rel}. Run doctor or review the backup.")
+    if rel != SESSIONS:
+        for raw in actual[len(prior):]:
+            require(raw.rsplit(" | ", 1)[-1].startswith(("vault://", "gdrive://")),
+                    f"Incomplete catalog row: {rel}.")
 
 
-def preflight(home):
+def preflight(home, allow_cloud_recovery=False):
     """Avoid replacing an absent index with an empty one on a later write."""
-    if not inside(home, CHECKPOINT).exists():
+    if not inside(home, "config.json").is_file():
+        require(not inside(home, CHECKPOINT).exists(), "Missing config. Restore a trusted backup.")
         return
     cfg = load(home)
     mirror = Path(cfg["mirror_dir"])
+    if cfg["backend"] == "gdrive":
+        if not allow_cloud_recovery:
+            for rel in cfg["gdrive"].get("synced", {}):
+                path = mirror_path(mirror, rel)
+                require(path.is_file() and path.stat().st_size,
+                        f"Missing synced catalog: {rel}. Run sync before writing.")
+        return
     for rel, text in saved_files(home, cfg).items():
         path = mirror_path(mirror, rel)
         require(path.is_file(), f"Missing {rel}. Run doctor before writing.")
-        if not rel.startswith("projects/"):
-            check_rows(rel, text, path.read_bytes().decode("utf-8"))
+        check_rows(rel, text, path.read_bytes().decode("utf-8"))
 
 
-def checkpoint(home):
+def checkpoint(home, reviewed=None):
     """One local snapshot of Markdown metadata, never payloads or cloud data."""
     cfg = load(home)
     if cfg["backend"] != "local":
@@ -85,7 +110,10 @@ def checkpoint(home):
     previous = saved_files(home, cfg)
     require(previous.keys() <= files.keys(), "Missing catalog. Recovery checkpoint preserved.")
     for rel, old in previous.items():
-        check_rows(rel, old, files[rel])
+        if reviewed and rel in reviewed:
+            require(files[rel] == reviewed[rel], "Note changed during review. Retry doctor.")
+        else:
+            check_rows(rel, old, files[rel])
     if files != previous:
         data = {"files": files, "sha256": checksum(cfg["device"], files)}
         atomic(inside(home, CHECKPOINT), json.dumps(data, sort_keys=True, ensure_ascii=False))
@@ -107,6 +135,7 @@ class Doctor:
         self.cfg = cfg
         self.mirror = Path(cfg["mirror_dir"])
         self.changes = 0
+        self.reviewed = {}
 
     def report(self, message):
         self.changes += 1
@@ -138,9 +167,27 @@ class Doctor:
         for rel, path, text in targets:
             data = text.encode("utf-8")
             self.missing(path, data)
-            if rel.startswith("projects/"):
-                continue
             current = path.read_bytes()
+            if rel.startswith("projects/"):
+                value = current.decode("utf-8")
+                old = text.replace("\r\n", "\n").rstrip()
+                new = value.replace("\r\n", "\n").rstrip()
+                if old and len(new) < len(old) and old.startswith(new):
+                    require(not self.check_only, f"Shortened project note: {rel}. Inspect both versions.")
+                    prior = self.backup(path)
+                    require(current == prior.read_bytes() == path.read_bytes(), "Note changed during repair.")
+                    if not new:
+                        atomic(path, data)
+                        require(path.read_bytes() == data, "Project note recovery failed.")
+                        self.report(f"Recovered empty note {rel}")
+                    else:
+                        # Respect intentional edits while retaining the full, validated previous text.
+                        full = prior.with_suffix(".previous.md")
+                        create_file(full, data)
+                        require(full.read_bytes() == data, "Could not preserve previous note.")
+                        self.reviewed[rel] = value
+                        print(f"[WARNING] Kept shorter note {rel}. Compare previous version: {full}")
+                continue
             if current != data and data.startswith(current):
                 require(not self.check_only, f"Truncated catalog: {rel}")
                 prior = self.backup(path)
@@ -181,7 +228,7 @@ class Doctor:
             self.report("Rebuilt master map")
         require(read(target) == text, "Master map verification failed.")
 
-    def installation(self, workspace):
+    def installation(self, workspace, strict=False):
         known = agents.manifest(self.home)["files"]
         require(isinstance(known, dict), "Invalid installation manifest.")
         if not known:
@@ -198,7 +245,17 @@ class Doctor:
         for path, data in plan.items():
             if not path.exists() and known.get(str(path)) == agents.sha(data):
                 self.missing(path, data)
-        agents.inspect(self.home)
+        agents.inspect(self.home, workspace, strict)
+        if workspace:
+            roots = [root]
+        elif strict:
+            roots = [Path(name) for name in agents.manifest(self.home).get("workspaces", {})]
+        else:
+            roots = [Path(name) for name in agents.manifest(self.home).get("workspaces", {})
+                     if Path(name).is_dir()]
+        for root in roots:
+            if workspace_rules.binding_path(self.home, root).exists():
+                workspace_rules.binding(self.home, root)
 
     def delivery(self, key, pointer, sessions, deep):
         """Only the original session output can repair a local archived delivery."""

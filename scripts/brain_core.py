@@ -14,7 +14,7 @@ import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 ROOT = Path(__file__).resolve().parents[1]
 KINDS = {
     "skill": ("skills/IDX_SKILLS.md", "SKL", "shared/skills"),
@@ -152,7 +152,7 @@ def atomic(path, data):
 
 
 def append(path, row):
-    original = read(path) if path.exists() else ""
+    original = read(path) if path.exists() else f"# Index · {path.stem}\n"
     atomic(path, original + ("" if not original or original.endswith("\n") else "\n") + row + "\n")
 
 
@@ -261,13 +261,18 @@ def records(mirror):
 def new_id(mirror, prefix, explicit=None):
     existing = {key for key, _ in records(mirror)}
     existing.update(p.stem for p in inside(mirror.parent, "receipts").glob("*.json"))
+    existing.update(p.stem for p in inside(mirror.parent, "pending").glob("*.json"))
     if explicit:
         key = explicit.strip().upper()
-        require(KEY.fullmatch(key) and key.startswith(prefix + "-"), f"Expected {prefix}-NNN.")
+        require(re.fullmatch(re.escape(prefix) + r"-[0-9]{1,12}", key), f"Expected {prefix}-NNN.")
         require(key not in existing, f"Duplicate ID: {key}")
         return key
-    nums = [int(k[len(prefix)+1:]) for k in existing if k.startswith(prefix + "-") and KEY.fullmatch(k)]
-    return f"{prefix}-{max(nums, default=0)+1:03d}"
+    # Historical custom keys remain fetchable, but cannot break the numeric sequence.
+    pattern = re.compile(re.escape(prefix) + r"-([0-9]{1,12})")
+    nums = [int(m[1]) for k in existing if (m := pattern.fullmatch(k))]
+    number = max(nums, default=0) + 1
+    require(number < 10**12, f"ID range exhausted for {prefix}.")
+    return f"{prefix}-{number:03d}"
 
 
 def shard(mirror, base, limit):
@@ -278,6 +283,5 @@ def shard(mirror, base, limit):
         i += 1
         period = f"_Q{(now().month - 1)//3+1}" + (f"_{i}" if i > 1 else "")
         path = path.with_name(Path(base).stem + period + ".md")
-    if not path.exists():
-        atomic(path, f"# Index · {path.stem}\n")
+    # Planning a write must not create an empty shard on failure.
     return path

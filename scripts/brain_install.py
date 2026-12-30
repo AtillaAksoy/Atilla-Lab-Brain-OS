@@ -33,6 +33,7 @@ def workspace_root(value):
 def profile(args):
     if args.workspace is not None:
         return workspace_root(args.workspace)
+    require(args.agent_config_home is None or str(args.agent_config_home).strip(), "Empty agent profile.")
     return Path(args.agent_config_home or Path.home()).expanduser().resolve()
 
 
@@ -135,12 +136,31 @@ def install(args):
     print(f"[OK] {len(old)} file(s) written. Runtime: {args.home / 'runtime'}")
 
 
-def inspect(home):
+def inspect(home, workspace=None, strict=False):
     state = manifest(home)
+    selected = workspace_root(workspace) if workspace else None
+    ignored = set()
+    for folder in state.get("workspaces", {}):
+        root = Path(folder)
+        if selected and root != selected:
+            ignored.add(root)
+        elif not selected and not strict and not root.exists():
+            print(f"[WARNING] Former workspace unavailable: {root}. Use doctor --all-workspaces to audit.")
+            ignored.add(root)
+
+    def elsewhere(path):
+        # Ignore only recognized skill directories of another installation.
+        return any(path.is_relative_to(root / area) for root in ignored
+                   for area in (".agents/skills", ".claude/skills", ".cursor/skills"))
+
     for filename, checksum in state["files"].items():
         path = Path(filename)
+        if elsewhere(path):
+            continue
         require(path.is_file() and not linked(path) and digest(path) == checksum, f"Changed or missing: {path}")
     for target, location in state["targets"].items():
+        if elsewhere(Path(location)):
+            continue
         for name in SKILLS:
             path = Path(location) / name / "SKILL.md"
             content = read(path)

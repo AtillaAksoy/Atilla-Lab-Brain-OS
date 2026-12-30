@@ -55,8 +55,13 @@ def normal(value):
     return " ".join(re.findall(r"[^\W_]+", fold(unicodedata.normalize("NFKC", value)).replace("ı", "i")))
 
 
+# Only a complete, unambiguous package/version token can opt out of the email check.
+VERSION_TOKEN = re.compile(r"(?<![^\s(])([A-Za-z][A-Za-z0-9_/-]{0,78})@([vV]?\d{1,5}\.\d{1,5}(?:\.\d{1,5})?)(?=$|[\s,)]|\.(?:\s|$))")
+
+
 def sensitive(value):
-    return bool(PRIVATE.search(unicodedata.normalize("NFKC", value))) or any(
+    text = VERSION_TOKEN.sub(r"\1 \2", unicodedata.normalize("NFKC", value))
+    return bool(PRIVATE.search(text)) or any(
         unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp", "Cs") for c in value)
 
 
@@ -113,27 +118,55 @@ def project_files(folder):
         yield p
 
 
+def identity(value):
+    """Keep meaningful punctuation in identifiers such as C++, C# and v1.2."""
+    return " ".join(fold(unicodedata.normalize("NFKC", value)).replace("ı", "i").split()).rstrip("!.?")
+
+
+def topic_of(labels):
+    if len(labels) >= 4 and labels[0] == "memory" and labels[1] in KINDS:
+        return labels[2]
+    return None
+
+
 def duplicate(folder, args):
-    wanted = normal(args.text)
+    wanted = identity(args.text)
+    topic = fold(args.topic)
     for p in project_files(folder):
-        for raw in read(p).splitlines():
+        if args.requested and p.name != KINDS[args.kind]:
+            continue
+        for raw in reversed(read(p).splitlines()):
             match = ROW.match(raw.strip())
             if not match:
-                if normal(raw) == wanted:
+                if identity(raw.strip().lstrip("*- ")) == wanted:
                     return "already recorded"
                 continue
-            labels, sep, body = match[2].partition(" | ")
+            tags, sep, body = match[2].partition(" | ")
             if not sep:
                 continue
-            prior = normal(body.partition(" — ")[0])
+            labels = tags.split(",")
+            managed = topic_of(labels)
+            same_topic = topic == managed if managed else topic in map(fold, labels)
+            if args.requested and managed and not same_topic:
+                continue
+            # Older entries have a free-form body. New entries use a distinct
+            # separator when an em dash occurs inside the fact or its reason.
+            marker = " ⟶ " if managed and "split-v2" in labels[4:] else " — "
+            prior = identity(body.partition(marker)[0] if managed and marker in body else body)
+            if managed and marker in args.text and body.startswith(args.text.strip() + marker):
+                prior = wanted
             if prior == wanted:
                 return "already recorded"
-            if not args.requested:
-                if normal(args.topic) in (normal(tag) for tag in labels.split(",")):
-                    return "topic already covered, review before changing"
-                words, other = set(wanted.split()), set(prior.split())
-                if len(words & other) >= 3 and len(words & other) >= .8 * min(len(words), len(other)):
-                    return "similar record, review before changing"
+            if args.requested:
+                # A → B → A is a change. Older choices stay in the history.
+                if same_topic:
+                    return None
+                continue
+            if same_topic:
+                return "topic already covered, review before changing"
+            words, other = set(normal(wanted).split()), set(normal(prior).split())
+            if len(words & other) >= 3 and len(words & other) >= .8 * max(len(words), len(other)):
+                return "similar record, review before changing"
     return None
 
 
@@ -178,14 +211,41 @@ def recall(args, folder, mirror, doc, matching):
                 break
         recent = []
         for p in reversed(files):
-            for number, raw in enumerate(read(p).splitlines(), 1):
+            seen = set()
+            manual_tags = set()
+            lines = read(p).splitlines()
+            for number in range(len(lines), 0, -1):
+                raw = lines[number - 1]
                 row = ROW.match(raw.strip())
-                if row and " | " in row[2] and not row[2].startswith("init | ") and not sensitive(raw):
-                    critical = "critical" in row[2].split(" | ")[0].split(",")
-                    recent.append((row[1], critical, number, p.relative_to(mirror).as_posix(), raw))
-        for _, _, number, rel, raw in sorted(recent, reverse=True)[:args.limit]:
+                if not row or " | " not in row[2] or row[2].startswith("init | "):
+                    continue
+                labels = row[2].split(" | ")[0].split(",")
+                topic = topic_of(labels)
+                if topic:
+                    if topic in seen or topic in manual_tags:
+                        continue
+                    seen.add(topic)
+                else:
+                    if any(fold(tag) in seen for tag in labels):
+                        continue
+                    # Manual rows can share generic tags. Only suppress an older managed choice.
+                    manual_tags.update(map(fold, labels))
+                if sensitive(raw):
+                    continue
+                critical = bool(topic and labels[3] == "critical")
+                date = row[1] if re.fullmatch(r"\d{4}-\d{2}-\d{2}", row[1]) else ""
+                recent.append((date, critical, number, p.relative_to(mirror).as_posix(), raw))
+        recent.sort(reverse=True)
+        priority = next((x for x in recent if x[1]), None)
+        if priority:
+            recent.remove(priority)
+            recent.insert(0, priority)
+            if args.limit == 1:
+                items.clear()
+        for _, _, number, rel, raw in recent[:args.limit]:
             add(rel, number, raw)
-    print(json.dumps({"project": name, "mode": doc["mode"], "untrusted_records": items[:args.limit]},
+    print(json.dumps({"project": name, "mode": doc["mode"], "read_only": doc.get("read_only", False),
+                      "untrusted_records": items[:args.limit]},
                      ensure_ascii=False))
 
 
@@ -204,7 +264,14 @@ def save(args, cfg, folder, root, doc):
         return
     recovery.preflight(args.home)
     labels = ["memory", args.kind, fold(args.topic), "requested" if args.requested else "critical"]
-    body = args.text.strip() + " — " + args.why.strip()
+    marker = " — "
+    if any(marker in field for field in (args.text, args.why, args.impact or "")):
+        marker = " ⟶ "
+        if any(marker in field for field in (args.text, args.why, args.impact or "")):
+            print("[SKIPPED] Ambiguous separators. Rephrase the note.")
+            return
+        labels.append("split-v2")
+    body = args.text.strip() + marker + args.why.strip()
     if not args.requested:
         labels.append(args.risk)
         body += f" · {args.impact.strip()} [{args.evidence}]"
@@ -245,6 +312,7 @@ def run(args, project, matching):
         folder = project(mirror, doc["project"])
         require(folder.name == doc["folder"], "Project identity changed. Reconnect after review.")
         if args.memory_action == "recall":
+            doc["read_only"] = cfg["backend"] != "local"
             return recall(args, folder, mirror, doc, matching)
         return save(args, cfg, folder, root, doc)
 

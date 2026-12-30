@@ -37,7 +37,7 @@ Use `doctor --deep` and inspect any legacy duplicate IDs by querying the catalog
 
 ## Repair and upgrades
 
-In 2.1, `doctor` automatically repairs recoverable local problems. Use `doctor --check-only` for a read-only task. If an earlier runtime is installed, run the updated installer from the source checkout with the same home and original target and workspace. This refreshes the runtime and the installed instructions. Reload your client. For an existing CLI-only installation, run the updated doctor once to create the local recovery snapshot.
+In 2.3, `doctor` automatically repairs recoverable local problems. Use `doctor --check-only` for a read-only task. If an earlier runtime is installed, run the updated installer from the source checkout with the same home and original target and workspace. This refreshes the runtime and the installed instructions. Reload your client. For an existing CLI-only installation, run the updated doctor once to create the local recovery snapshot.
 
 ```shell
 python scripts/brain_os.py doctor --check-only
@@ -50,3 +50,5 @@ Doctor can restore a missing runtime file from a matching checkout. It only rest
 ## Reference
 
 [Codex skills](https://learn.chatgpt.com/docs/build-skills) · [Claude Code skills](https://code.claude.com/docs/en/skills) · [Antigravity discovery](https://antigravity.google/docs/customization-discovery/)
+
+Use `doctor --workspace PATH --check-only` to check an installed workspace and its memory connection. Use `doctor --all-workspaces --check-only` to audit every installation, including old paths. Default checks warn about missing workspace roots. Blank workspace, profile or home arguments are errors. Keep the CLI home outside any connected workspace. After upgrading, install the current skills for each client and repeat `memory connect` when adding clients to an existing binding.

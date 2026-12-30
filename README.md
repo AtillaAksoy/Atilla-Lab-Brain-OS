@@ -13,7 +13,7 @@
 
 [**Türkçe Kılavuz**](docs/guides/Brain-OS-TR.pdf) · [**English Guide**](docs/guides/Brain-OS-EN.pdf)
 
-v2.2.0  ·  Python 3.9+  ·  Standard library core  ·  Windows / macOS / Linux  ·  [MIT](LICENSE)
+v2.3.0  ·  Python 3.9+  ·  Standard library core  ·  Windows / macOS / Linux  ·  [MIT](LICENSE)
 
 </div>
 
@@ -135,6 +135,14 @@ For **explicit requests only**, repeat the connection command with `--mode reque
 
 These are project suggestions. Client permissions and the agent's judgment determine when a lookup runs and whether evidence is convincing. This feature never uploads notes to Drive. It works read-only in cloud-backed homes. See [setup, safeguards and examples](docs/SELECTIVE_MEMORY.md).
 
+### What changed in 2.3.0?
+
+- Reuse the same topic when a choice changes. Explicitly returning to an earlier decision updates the short summary. A keyword search can still find earlier decisions.
+- Start with `doctor --deep --check-only` for a read-only inspection. If a project note has unexpectedly become empty, preserve the recovery copy and compare both versions. Repair can restore empty notes. For an exact cut-off prefix it preserves the edit and backs up the full previous note.
+- Retry an interrupted local registration or close with the same arguments and unchanged source files. Check the session and catalog first if a transfer failed after closing. Keep both copies if a comparison fails.
+- A known archive ID and its exact pointer use the same integrity evidence. `[UNVERIFIED]` means that an older or external record has no historical receipt. A missing tracked receipt stops retrieval.
+- After upgrading, repeat the workspace installation for each client you use. Run `doctor --workspace "../my-project" --check-only` to inspect that workspace or `doctor --all-workspaces --check-only` to include moved installations. See [recovery details](docs/ARCHITECTURE.md).
+
 ## Daily workflow
 
 ### 1. Read the brief and find existing work
@@ -238,7 +246,7 @@ Tests use temporary directories and simulated Drive responses. They require no a
 
 [**Türkçe Kılavuz PDF**](docs/guides/Brain-OS-TR.pdf) · [**İngilizce Kılavuz PDF**](docs/guides/Brain-OS-EN.pdf)
 
-v2.2.0 · Python 3.9 ve üzeri · Temel işlevler için standart kütüphane yeterli · Windows / macOS / Linux · [MIT lisansı](LICENSE)
+v2.3.0 · Python 3.9 ve üzeri · Temel işlevler için standart kütüphane yeterli · Windows / macOS / Linux · [MIT lisansı](LICENSE)
 
 **Atilla Lab Brain OS**, kod yazan yapay zekâ ajanlarına kalıcı proje hafızası sağlayan açık kaynaklı bir Python komut satırı aracıdır. OpenAI Codex, Claude Code ve Google Antigravity, Agent Skills aracılığıyla bilgisayarındaki aynı Markdown notlarına, kararlara ve arşivlenmiş dosyalara erişebilir. Terminal komutu çalıştırabilen diğer asistanlar da aracı doğrudan kullanabilir.
 
@@ -355,6 +363,14 @@ Ajan, sen hatırlatmadan kısa bir proje özetine bakabilir ve ilgili notları a
 **Yalnızca açıkça istediğinde kayıt** için bağlantı komutunu `--mode requested` ekleyerek tekrarla. Kritik karar istisnasını geri açmak için `--mode selective` kullan. `python scripts/brain_os.py memory disconnect --workspace "../my-project"` komutu eklenen yönlendirmeleri kaldırır ve notlarını korur.
 
 Bu yönlendirmeler proje düzeyinde önerilerdir. Aramanın ne zaman yapılacağı ve kanıtın yeterliliği kullandığın uygulamanın izinlerine ve ajanın değerlendirmesine bağlıdır. Bu özellik Drive’a not yüklemez. Bulut bağlantılı veri klasörlerinde yalnızca okuma yapar. [Kurulum, korumalar ve örnekleri incele](docs/SELECTIVE_MEMORY.md).
+
+#### 2.3.0 sürümünde neler değişti?
+
+- Bir karar değiştiğinde aynı konu adını kullan. Açıkça eski seçime dönmek istediğinde kısa özet yeni tercihi gösterir. Anahtar sözcükle arama önceki kararları da bulabilir.
+- İlk denetimi `doctor --deep --check-only` ile dosyalara yazmadan yap. Bir proje notu beklenmedik biçimde boşaldıysa kurtarma kopyasını koru ve iki sürümü karşılaştır. Onarım boş notu geri getirebilir. Metnin yalnız sonu kesilmişse düzenlemeni korur ve önceki tam metni yedekler.
+- Yarım kalan yerel kaydı veya oturum kapanışını aynı seçeneklerle, kaynak dosyaları değiştirmeden tekrarla. Aktarım kapanıştan sonra durduysa önce oturumu ve kataloğu kontrol et. Bir uyuşmazlıkta iki kopyayı da koru.
+- Bilinen kimlik ve tam arşiv adresi aynı doğrulamadan geçer. `[UNVERIFIED]` eski veya dışarıdan bağlanan kaydın ilk içeriğinin doğrulanamadığını gösterir. Takip edilen bir doğrulama kaydı kaybolursa dosya alma işlemi durur.
+- Yükseltmeden sonra kullandığın her ajan için çalışma alanı kurulumunu tekrarla. Seçtiğin proje için `doctor --workspace "../my-project" --check-only`, taşınan kurulumlar dahil tümü için `doctor --all-workspaces --check-only` kullan. [Kurtarma ayrıntılarına göz at](docs/ARCHITECTURE.md).
 
 ### Günlük iş akışı
 

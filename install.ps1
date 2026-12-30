@@ -12,6 +12,11 @@ param(
     [switch]$BootstrapGDrive
 )
 $ErrorActionPreference = "Stop"
+foreach ($name in @("Workspace","AgentConfigHome","HomeDir","Vault","GDriveRootId")) {
+    if ($PSBoundParameters.ContainsKey($name) -and [string]::IsNullOrWhiteSpace($PSBoundParameters[$name])) {
+        throw "-$name must not be blank."
+    }
+}
 $cli = Join-Path $PSScriptRoot "scripts\brain_os.py"
 $py = $null
 foreach ($candidate in @("python", "py", "python3")) {
@@ -33,5 +38,7 @@ if ($GDriveRootId) { $options += @("--gdrive-root-id",$GDriveRootId) }
 if ($BootstrapGDrive) { $options += "--bootstrap-gdrive" }
 & $py @base @options
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $py @base doctor
+$health = @("doctor")
+if ($Workspace) { $health += @("--workspace",$Workspace) }
+& $py @base @health
 exit $LASTEXITCODE

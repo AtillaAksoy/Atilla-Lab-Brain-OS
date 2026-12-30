@@ -1,6 +1,7 @@
 """Offline contract checks for user-facing files and commands."""
 from pathlib import Path
 from xml.etree import ElementTree
+import json
 import re
 import shlex
 import subprocess
@@ -10,9 +11,21 @@ import unittest
 from test_local import Case, ROOT, agents, core
 
 
+def project_markdown():
+    # Walk the source tree only. Git metadata can contain temporary worktrees
+    # and disappearing files belonging to concurrent test processes.
+    for entry in ROOT.iterdir():
+        if entry.name == ".git":
+            continue
+        if entry.is_dir():
+            yield from entry.rglob("*.md")
+        elif entry.suffix == ".md":
+            yield entry
+
+
 class Documentation(unittest.TestCase):
     def test_relative_links(self):
-        for path in ROOT.rglob("*.md"):
+        for path in project_markdown():
             if path.name == "README.md" or path.parent in [ROOT, ROOT / "docs", ROOT / "examples"]:
                 text = core.read(path)
                 links = re.findall(r'(?:\]\(|(?:href|src)=")([^")]+)', text)
@@ -23,6 +36,16 @@ class Documentation(unittest.TestCase):
                     self.assertIn(ROOT, dest.parents)
                     self.assertTrue(dest.is_file(), (path, link))
                     self.assertIn(dest.name, [p.name for p in dest.parent.iterdir()])
+
+    def test_release_versions_and_commands(self):
+        version = core.VERSION
+        self.assertEqual(json.loads(core.read(ROOT / "plugin.json"))["version"], version)
+        self.assertEqual(core.read(ROOT / "README.md").count("v" + version), 2)
+        self.assertIn("v" + version, core.read(ROOT / "docs/assets/brain-os.svg"))
+        for lang in ("TR", "EN"):
+            guide = (ROOT / "docs/guides" / f"Brain-OS-{lang}.pdf").read_bytes()
+            for label in (version, "memory connect", "doctor --check-only"):
+                self.assertIn(label.encode(), guide)
 
     def test_guides_and_artwork(self):
         readme = core.read(ROOT / "README.md")

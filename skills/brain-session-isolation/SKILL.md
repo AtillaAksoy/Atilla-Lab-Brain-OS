@@ -15,3 +15,5 @@ Use the installed CLI prefix in this file. On Windows PowerShell use `& "<PYTHON
 2. Open SESSION_CONTEXT.md. Use scratch/ for temporary items, work/ for references and out/ for verified deliverables. Coordinate shared Git edits separately.
 3. Run appropriate tests and inspect out/. Reserve meta.md for Brain OS. Use `session close --session EXACT_ID --title "Title" --tags topic` once, after approval to archive. Use `--bom ID1,ID2` to credit resources.
 4. Confirm with `query "Title" --scope content --project YT1`, then `fetch ID --dest NEW_DIRECTORY` and check the files. Never purge scratch without explicit approval. A failed sync may follow a successful local commit. Inspect session list and retry sync before re-registering.
+
+For an interrupted local close, keep output intact, check session state and retry the same command only when its inputs still match. Preserve conflicting files and report the mismatch. Do not delete a reserved meta.md to force a retry.

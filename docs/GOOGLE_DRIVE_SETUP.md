@@ -32,3 +32,11 @@ Only choose this mode for content you authorize uploading. Catalogs, decisions, 
 4. Check a restored delivery in a fresh directory. `session clean --session EXACT_ID` re-downloads and checks a complete Drive delivery before optional cleanup. This may use bandwidth and temporary disk space.
 
 Use `doctor --deep` for local delivery hashes. `doctor --online` checks access to the configured folder metadata. Backups remain the user's responsibility.
+
+## Previously synced catalogs
+
+If a local catalog disappears, preserve the available copies and review `sync` before registering anything. The installer leaves the missing catalog absent so the remote copy can be restored. A normal catalog write stops if a previously synced file is missing. If both sides are missing, restore a backup. A second metadata check narrows the window for conflicting uploads. Keep one writer at a time because remote updates are not a cross-device transaction.
+
+A file imported from this device has a local receipt. Other devices that only received its catalog may lack that evidence and report `[UNVERIFIED]`. An explicit external pointer is a reference to a remote object and may change independently.
+
+A newly created template has a separate starting digest until it is actually synchronized. A catalog write checks the remote listing before allocating IDs. If another device already populated the same root, run `sync` before adding anything. Retry interrupted registrations or deliveries with unchanged source files and the original options. The pending record keeps the ID and original delivery date. Existing remote files must match before a retry can reuse them. Unexpected remote content stops the operation. A missing or conflicting remote folder can require manual reconciliation.

@@ -10,7 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from brain_core import (BrainError, PROJECT_FILES, SESSIONS, atomic, contents, digest,
+from brain_core import (BrainError, PROJECT_FILES, ROOT, SESSIONS, atomic, contents, digest,
                         inside, linked, publish, read, require, safe_name, save)
 
 FOLDER = "application/vnd.google-apps.folder"
@@ -142,14 +142,40 @@ def send(path, parent, existing=None):
     return item
 
 
+def remote_digest(item):
+    meta = info(item)
+    if meta.get("sha256Checksum"):
+        return meta["sha256Checksum"].lower()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "remote"
+        download(item, path, meta)
+        return digest(path)
+
+
+def verify_file(path, item):
+    """Resume only a byte-identical file. Never update an existing payload."""
+    require(item.get("mimeType") != FOLDER, f"Unexpected Drive folder: {path.name}")
+    meta = info(item["id"])
+    check_size(meta, path)
+    require(digest(path) == remote_digest(item["id"]), f"Drive retry differs: {path.name}")
+    return item["id"]
+
+
 def upload_tree(path, parent):
     expected = contents(path)
-    for child in sorted(path.iterdir()):
+    children_here = sorted(path.iterdir())
+    remote = children(parent)
+    require(remote.keys() <= {p.name for p in children_here}, "Unexpected files in interrupted Drive folder.")
+    for child in children_here:
+        old = remote.get(child.name)
         if child.is_dir():
-            upload_tree(child, folder(parent, child.name, exclusive=True))
+            upload_tree(child, folder(parent, child.name))
+        elif old:
+            verify_file(child, old)
         else:
             send(child, parent)
     require(contents(path) == expected, "Local files changed during Drive upload.")
+    require(children(parent).keys() == {p.name for p in children_here}, "Drive tree changed during upload.")
 
 
 def fetch(item, dest, expected=None):
@@ -218,12 +244,38 @@ def session_snapshot(home, cfg):
         save(home, cfg)
 
 
+def reset_template(rel, here, last):
+    template = ROOT / "templates/mirror" / rel
+    return bool(here and last and here != last and template.is_file() and digest(template) == here)
+
+
+def before_write(cfg):
+    """Do not allocate a local ID against a stale or uninitialized cloud view."""
+    gd = cfg["gdrive"]
+    base = gd.get("synced", {})
+    mirror = Path(cfg["mirror_dir"])
+    seen = set()
+    for name, item in children(gd["indexes_fid"]).items():
+        rel = decode_name(name)
+        if not rel:
+            continue
+        require(rel not in seen, f"Ambiguous remote catalog: {rel}")
+        seen.add(rel)
+        path = inside(mirror, rel)
+        require(path.is_file(), f"New remote catalog: {rel}. Run sync before writing.")
+        here = digest(path)
+        there = (item.get("sha256Checksum") or "").lower() or remote_digest(item["id"])
+        require(there in (here, base.get(rel)) and not reset_template(rel, here, base.get(rel)),
+                f"Remote catalog changed: {rel}. Run sync before writing.")
+
+
 def sync(home, cfg, only=None):
     """Three-way checks. Missing files are restored. Divergent edits stop before transfer."""
     gd = cfg["gdrive"]
     mirror = Path(cfg["mirror_dir"])
     parent = fid(gd.get("indexes_fid"))
     base = gd.setdefault("synced", {})
+    seeds = gd.setdefault("seeds", {})
     local = {p.relative_to(mirror).as_posix() for p in local_catalogs(mirror)}
     remote = {}
     for name, child in children(parent).items():
@@ -233,42 +285,56 @@ def sync(home, cfg, only=None):
             remote[rel] = child
     actions = []
     with tempfile.TemporaryDirectory() as tmp:
-        for n, rel in enumerate(sorted(local | remote.keys())):
+        for n, rel in enumerate(sorted(local | remote.keys() | base.keys())):
             if only is not None and rel not in only:
                 continue
+            require(decode_name(remote_name(rel)) == rel, "Invalid synced catalog path.")
             path = inside(mirror, rel)
             here = digest(path) if path.exists() else None
             child = remote.get(rel)
             there = None
             staged = Path(tmp) / str(n)
-            last = base.get(rel)
+            last = base.get(rel, seeds.get(rel))
+            reset = reset_template(rel, here, last)
             if child:
-                if here and child.get("sha256Checksum") == here:
+                checksum = (child.get("sha256Checksum") or "").lower()
+                if here and checksum == here:
                     check_size(child, path)
                     base[rel] = here
+                    seeds.pop(rel, None)
                     continue
-                if child.get("sha256Checksum") and last == child["sha256Checksum"] and here:
+                if checksum and last == checksum and here and not reset:
                     there = last
                 else:
                     download(child["id"], staged)
-                    read(staged)
+                    require(read(staged).strip(), f"Empty remote catalog: {rel}. Check backups.")
                     there = digest(staged)
+            require(here or there, f"Both copies missing: {rel}. Restore a backup.")
             if here == there:
                 base[rel] = here
+                seeds.pop(rel, None)
                 continue
             if here and there and last not in (here, there):
                 raise BrainError(f"Catalog conflict: {rel}. Both copies retained. Reconcile before sync.")
-            pull = there and (not here or here == last)
-            actions.append((rel, path, staged, child, pull, here))
-        for rel, path, staged, child, pull, here in actions:
+            pull = there and (not here or here == last or reset)
+            if not pull:
+                require(read(path).strip(), f"Empty catalog: {rel}. Restore a verified copy.")
+            actions.append((rel, path, staged, child, pull, here, there))
+        for rel, path, staged, child, pull, here, there in actions:
             require((digest(path) if path.exists() else None) == here, "Local catalog changed during sync.")
             if pull:
                 atomic(path, staged.read_bytes())
             else:
                 outbound = Path(tmp) / remote_name(rel)
                 shutil.copyfile(path, outbound)
+                require(digest(outbound) == here, "Catalog changed before upload.")
+                if child:
+                    require(remote_digest(child["id"]) == there, f"Remote catalog changed during sync: {rel}")
                 send(outbound, parent, child["id"] if child else None)
-            base[rel] = digest(path)
+            expected = there if pull else here
+            require(digest(path) == expected, f"Catalog changed during transfer: {rel}")
+            seeds.pop(rel, None)
+            base[rel] = expected
             save(home, cfg)
     save(home, cfg)
     return len(actions)

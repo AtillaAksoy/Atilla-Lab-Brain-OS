@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 from pathlib import Path
 
@@ -38,7 +39,7 @@ def instructions(home, root):
     state = agents.manifest(home)
     clients = set(state.get("workspaces", {}).get(str(root), []))
     clients &= {"codex", "antigravity", "claude"}
-    require(state.get("version") == VERSION and clients,
+    require(state.get("version") in ("2.2.0", VERSION) and clients,
             "Install the current skills with --workspace for this project first.")
     for client in sorted(clients):
         skill = (".claude" if client == "claude" else ".agents") + "/skills/brain-os/SKILL.md"
@@ -74,6 +75,31 @@ def block_bytes(info):
     return text.encode("utf-8")
 
 
+def managed_range(raw, info):
+    """Compare only managed text. Allow newline conversions, never an edited rule."""
+    if not raw or raw.count(MARK.encode()) != 1 or raw.count(END.encode()) != 1:
+        return None
+    expected = block_bytes(info).replace(b"\r\n", b"\n")
+    separator = expected.startswith(b"\n\n")
+    expected = expected.lstrip(b"\n").rstrip(b"\n")
+    pattern = re.escape(expected).replace(re.escape(b"\n"), rb"\r?\n")
+    match = re.search(pattern, raw)
+    if not match:
+        return None
+    start, end = match.span()
+    if end < len(raw) and raw[end:end + 1] not in (b"\r", b"\n"):
+        return None
+    end += 2 if raw[end:].startswith(b"\r\n") else int(raw[end:].startswith(b"\n"))
+    if separator:
+        newlines = re.search(rb"(?:\r?\n)+\Z", raw[:start])
+        if newlines:
+            count = newlines[0].count(b"\n")
+            keep = max(info.get("prior_newlines", 0), count - 2)
+            for _ in range(max(0, count - keep)):
+                start -= 2 if raw[:start].endswith(b"\r\n") else 1
+    return start, end
+
+
 def binding(home, root, check=True):
     path = binding_path(home, root)
     require(path.is_file(), "No project memory connection here. Use memory connect at the workspace root.")
@@ -87,9 +113,8 @@ def binding(home, root, check=True):
                 "Active instruction files changed. Disconnect and reconnect after review.")
         for name, info in doc["blocks"].items():
             raw = current(inside(root, name)) or b""
-            require(raw.count(MARK.encode()) == raw.count(END.encode()) == 1
-                    and raw.count(block_bytes(info)) == 1,
-                    "Memory instructions changed. Reconnect before use.")
+            require(managed_range(raw, info) is not None,
+                    f"Memory instructions changed: {name}. Review before reconnecting.")
     return doc
 
 
@@ -146,7 +171,9 @@ def connect(home, root, project, mode):
         require(not rel.startswith("AGENTS.") or len(new) <= 32768,
                 "Project instructions exceed the default Codex size limit. Existing files preserved.")
         changes.append((rel, old, new))
-        doc["blocks"][rel] = {"block": block, "created": old is None}
+        trailing = raw.replace(b"\r\n", b"\n")
+        doc["blocks"][rel] = {"block": block, "created": old is None,
+                              "prior_newlines": len(trailing) - len(trailing.rstrip(b"\n"))}
     data = json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=2)
     if changes or not path.exists() or read(path) != data:
         apply_changes(root, changes, lambda: atomic(path, data))
@@ -159,11 +186,11 @@ def disconnect(home, root):
     for name, info in doc["blocks"].items():
         path = inside(root, name)
         old = current(path)
-        block = block_bytes(info)
-        if not old or old.count(block) != 1:
+        span = managed_range(old, info)
+        if span is None:
             print(f"[PRESERVED] Check edited or missing instructions in {name}.")
             continue
-        new = old.replace(block, b"", 1)
+        new = old[:span[0]] + old[span[1]:]
         changes.append((name, old, None if not new and info["created"] else new))
     apply_changes(root, changes, binding_path(home, root).unlink)
     print("[OK] Workspace disconnected. Project notes and installed skills preserved.")

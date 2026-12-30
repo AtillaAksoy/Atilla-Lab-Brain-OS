@@ -58,6 +58,12 @@ python scripts/brain_os.py memory connect --workspace "../my-project" --project 
 python scripts/brain_os.py memory disconnect --workspace "../my-project"
 ```
 
+## Changes and older decisions
+
+Keep a stable topic when a decision changes. A direct request can restore an earlier choice. The summary retains the latest managed entry for each topic in each project document and reserves one slot for a current critical decision. Searches can return historical rows, so check the latest source line before acting. Project-specific guidance still decides when to look up history. `read_only` in the response indicates a cloud-backed home.
+
+A Windows newline conversion does not invalidate the connection. Use `doctor --workspace PATH --check-only` to check the active guidance and installed skills. Real edits are preserved for review. If you add another client later, repeat `memory connect` in the same workspace to add its instructions.
+
 ## Türkçe
 
 İlk komut grubunu Brain OS kaynak klasöründe çalıştır. `../my-project` yerine projenin kök klasörünü, `LAB1` yerine kayıtlı proje kodunu kullan. Proje zaten varsa `project create` adımını atla. 2.1’den yükseltiyorsan aynı veri klasörüyle yalnız kullandığın ajanların `install --workspace` adımlarını tekrarla. Sonra `memory connect` komutunu bir kez çalıştırıp projeyi yeniden aç. Kişisel profil veya arka plan hizmeti gerekmez.
@@ -67,3 +73,5 @@ Her projede kısa geçmiş taraması önerilir. Yeni bir kararın unutulması so
 `--requested` yalnız açık kayıt isteğine ayrılmıştır. Kalıcı proje bilgisi `00_PROJECT_BIBLE.md`, yöntem `01_SOP_PLAYBOOK.md`, karar `02_DECISIONS_LOG.md` dosyasına gerekçesiyle gider. Sadece bir dosyaya yazılır. Dosya arşivleme ayrı bir işlemdir. Ajanın kendiliğinden not almasını tamamen kapatmak için `--mode requested` seç. `--mode selective` kritik istisnayı açar. `memory disconnect` notları ve becerileri korur.
 
 `--dry-run` kayıt yapmadan sonucu gösterir. `[SKIPPED]` kaydın atlandığını, `[SAVED]` yazılan dosyayı ve satırı gösterir. Gizli bilgi filtreleri her hassas veriyi tanıyamaz. Özel bilgileri ve konuşma dökümlerini komutlara koyma. Drive bağlantılı veri klasörlerinde bu özellik yalnızca okur. [Türkçe README’ye dön](../README.md#turkce).
+
+Kararın güncel hâlini kaydederken aynı konu adını kullan. Eski bir seçime dönersen bunu açıkça kaydetmek güncel özeti değiştirir. Özet, geçerli bir kritik karara yer ayırır. Arama tarihçeyi de getirebilir. Yeni bir ajan ekledikten sonra aynı projede `memory connect` komutunu tekrarla. Bağlantıyı yazmadan incelemek için `doctor --workspace PATH --check-only` kullan.
