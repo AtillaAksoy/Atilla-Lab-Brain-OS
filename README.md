@@ -6,18 +6,28 @@
 
 **Give your next coding session the decisions, files and context it needs.**
 
-[Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Workflow](#daily-workflow) · [Commands](#commands) · [Türkçe](#turkce)
+[Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Workflow](#daily-workflow) · [Commands](#commands) · [**Türkçe README**](#turkce)
 
 <a href="docs/guides/Brain-OS-TR.pdf"><img width="45%" src="docs/assets/guide-tr.svg" alt="Türkçe Kılavuz · PDF"></a>
 <a href="docs/guides/Brain-OS-EN.pdf"><img width="45%" src="docs/assets/guide-en.svg" alt="English Guide · PDF"></a>
 
 [**Türkçe Kılavuz**](docs/guides/Brain-OS-TR.pdf) · [**English Guide**](docs/guides/Brain-OS-EN.pdf)
 
-Python 3.9+  ·  Standard library core  ·  Windows / macOS / Linux  ·  [MIT](LICENSE)
+v2.0.0  ·  Python 3.9+  ·  Standard library core  ·  Windows / macOS / Linux  ·  [MIT](LICENSE)
 
 </div>
 
-Brain OS keeps a searchable project notebook, a workspace for each task and an archive of finished files. Start a project in Codex, save the decisions you want to keep, then retrieve the same brief and files from Claude Code, Antigravity or another terminal-capable agent.
+**Atilla Lab Brain OS** is an open-source Python CLI that gives AI coding agents persistent project memory. OpenAI Codex, Claude Code and Google Antigravity can share the same local Markdown notes, decisions and archived files through Agent Skills. Any assistant that can run terminal commands can use the CLI directly.
+
+## How do I pick up a project in another AI assistant?
+
+Point both assistants at the same Brain OS home and give them the same project code. For example, save a decision in Codex, check its source in Claude Code and retrieve the finished file in Antigravity. Each task gets its own workspace.
+
+| What you want to know | What to save | How to find it in the next session |
+|---|---|---|
+| Why did we choose this file format? | A decision and its rationale | Search with `query --scope decisions` and open the matching Markdown line. |
+| Which project rules should I follow? | A brief, playbook and project notes | Open `SESSION_CONTEXT.md` in the new workspace and follow its links. |
+| Can I reuse the exact file we delivered? | The finished file in `out/` | Archive it with `session close` and use the returned ID with `fetch`. |
 
 **You choose what gets saved.** Brain OS runs on demand. It does not record conversations, send prompts to a model or require a running server. Local search works offline. Your assistant still uses context when it reads results.
 
@@ -35,7 +45,7 @@ python scripts/brain_os.py register --kind decision --project LAB1 --tags video,
 python scripts/brain_os.py query "portrait" --project LAB1 --scope decisions
 ```
 
-The final command returns the matching decision, its Markdown file and line number. Next time, ask any connected agent to **read the LAB1 brief, check decisions about portrait exports and start a session for the next clip**.
+The final command returns “Export short clips in portrait format” with the Markdown file and line number. Next time, ask any connected agent to **read the LAB1 brief, check decisions about portrait exports and start a session for the next clip**.
 
 <details>
 <summary><b>Try it in a separate home</b></summary>
@@ -67,7 +77,7 @@ Choose one workspace you own. Replace the example path with that project's root.
 | [Google Antigravity](https://antigravity.google/docs/skills/) | `python scripts/brain_os.py install --target antigravity --workspace "../my-project"` | `/brain-os` |
 | Other Agent Skills clients | `python scripts/brain_os.py install --target generic --workspace "../my-project"` | Ask for `brain-os` by name |
 
-Codex and Antigravity share `.agents/skills/` at workspace scope. Claude Code reads `.claude/skills/`. The optional `all` target also writes `.cursor/skills/`. Reload the project and check the skill picker after installation. The host controls permissions, trust and discovery.
+Codex and Antigravity share `.agents/skills/` at workspace scope. Claude Code reads `.claude/skills/`. The optional `all` target also writes `.cursor/skills/`. Keep `--workspace` in the command for a project-only install. Omitting it selects the personal profile. Reload the project and check the skill picker after installation. The host controls permissions, trust and discovery.
 
 <details>
 <summary><b>One command for all workspace targets</b></summary>
@@ -175,15 +185,184 @@ python -B -m unittest discover -s tests -v
 
 Tests use temporary directories and simulated Drive responses. They require no account, network connection or installed assistant. The [test workflow](.github/workflows/test.yml) covers Windows, Linux and macOS.
 
-<a id="turkce"></a>
-## Türkçe başlangıç
+---
 
-Brain OS proje kararlarını, çalışma dosyalarını ve tamamlanmış işleri düzenler. Yeni sohbette proje kodunu söyleyerek daha önce kaydettiğin bilgilere erişebilirsin. Yerel kullanım için Python 3.9 veya üzeri yeterlidir.
+<a name="turkce"></a>
 
-1. Kaynak klasöründe `python scripts/brain_os.py init` çalıştır.
-2. `python scripts/brain_os.py doctor` ile dizinleri kontrol et.
-3. [Hızlı başlangıç](#quick-start) örneğindeki LAB1 projesini oluştur.
-4. [Ajan bağlantısı](#connect-an-agent) tablosundan kullandığın uygulamayı seç. Yalnızca proje klasörüne bağlamak için `--workspace` seçeneğini kullan.
-5. Asistandan LAB1 proje notlarını okumasını, yeni oturum açmasını ve doğrulanmış çıktıyı arşivlemesini iste.
+## Atilla Lab Brain OS · Türkçe
 
-[**Türkçe Kılavuz PDF**](docs/guides/Brain-OS-TR.pdf) · [English Guide PDF](docs/guides/Brain-OS-EN.pdf) · [MIT](LICENSE)
+**Bir sonraki kodlama oturumuna önceki kararların, dosyaların ve proje notlarınla başla.**
+
+[Hızlı başlangıç](#hızlı-başlangıç) · [Ajan bağlantısı](#ajan-bağlantısı) · [Günlük iş akışı](#günlük-iş-akışı) · [Komutlar](#komutlar) · [English](#atilla-lab-brain-os)
+
+[**Türkçe Kılavuz PDF**](docs/guides/Brain-OS-TR.pdf) · [**İngilizce Kılavuz PDF**](docs/guides/Brain-OS-EN.pdf)
+
+v2.0.0 · Python 3.9 ve üzeri · Temel işlevler için standart kütüphane yeterli · Windows / macOS / Linux · [MIT lisansı](LICENSE)
+
+**Atilla Lab Brain OS**, kod yazan yapay zekâ ajanlarına kalıcı proje hafızası sağlayan açık kaynaklı bir Python komut satırı aracıdır. OpenAI Codex, Claude Code ve Google Antigravity, Agent Skills aracılığıyla bilgisayarındaki aynı Markdown notlarına, kararlara ve arşivlenmiş dosyalara erişebilir. Terminal komutu çalıştırabilen diğer asistanlar da aracı doğrudan kullanabilir.
+
+### Bir projeye başka bir yapay zekâ asistanında nasıl devam ederim?
+
+İki asistanı da aynı Brain OS veri klasörüne bağla ve ikisine de aynı proje kodunu ver. Örneğin Codex’te bir karar kaydedebilir, Claude Code’da kararın yazıldığı satırı kontrol edebilir ve Antigravity’de tamamlanmış dosyayı geri alabilirsin. Her görev için ayrı bir çalışma alanı açılır.
+
+| Merak ettiğin konu | Kaydedeceğin bilgi | Sonraki oturumda nasıl bulursun? |
+|---|---|---|
+| Bu dosya biçimini neden seçtik? | Kararı ve gerekçesini kaydet. | `query --scope decisions` ile ara ve eşleşen Markdown satırını aç. |
+| Hangi proje kurallarına uymalıyım? | Proje özetini, çalışma yönergesini ve notları hazırla. | Yeni çalışma alanındaki `SESSION_CONTEXT.md` dosyasını aç ve bağlantıları izle. |
+| Teslim ettiğimiz dosyanın aynısını kullanabilir miyim? | Tamamlanmış dosyayı `out/` klasörüne koy. | `session close` ile arşivle ve dönen kimliği `fetch` ile kullan. |
+
+**Neyin kaydedileceğini sen seçersin.** Brain OS komut verdiğinde çalışır. Sohbetlerini kaydetmez, yapay zekâ modellerine mesaj göndermez ve sürekli çalışan bir sunucu gerektirmez. Yerel arama çevrimdışı çalışır. Asistanın okuduğu sonuçlar yine de sohbetin bağlam penceresinde yer kaplar.
+
+### Hızlı başlangıç
+
+Depoyu ZIP olarak indirdiysen önce arşivi çıkar. `scripts/` klasörünün bulunduğu ana dizinde bir terminal aç. Sisteminde Python 3’ü `python3` ile çalıştırıyorsan aşağıdaki `python` komutlarını `python3` olarak yaz. Bu örneği bir asistana bağlanmadan ve ek Python paketi kurmadan deneyebilirsin.
+
+```shell
+python scripts/brain_os.py init
+python scripts/brain_os.py doctor
+python scripts/brain_os.py project create --code LAB1 --slug studio --title "Stüdyo" --type media
+python scripts/brain_os.py register --kind decision --project LAB1 --tags video,format --desc "Kısa klipleri dikey biçimde dışa aktar"
+python scripts/brain_os.py query "dikey" --project LAB1 --scope decisions
+```
+
+Son komut, “Kısa klipleri dikey biçimde dışa aktar” kararını Markdown dosyasının adı ve satır numarasıyla birlikte gösterir. Bir sonraki oturumda bağlı ajanlardan birine **“LAB1 proje özetini oku, dikey dışa aktarma kararlarını kontrol et ve sıradaki klip için bir oturum aç”** diyebilirsin.
+
+<details>
+<summary><b>Ayrı bir veri klasöründe dene</b></summary>
+
+Sürüm kontrolü dışında boş bir klasör seç. Ortak proje hafızası için her araçta aynı klasörü kullan. Komut satırı aracı önce `--home` seçeneğine, ardından `BRAIN_OS_HOME` ortam değişkenine bakar. İkisi de ayarlanmamışsa `~/.brain-os` klasörünü kullanır.
+
+```powershell
+$env:BRAIN_OS_HOME = "$HOME/brain-demo"
+python scripts/brain_os.py init
+```
+
+```bash
+export BRAIN_OS_HOME="$HOME/brain-demo"
+python3 scripts/brain_os.py init
+```
+
+Klasörü tek bir komut için seçmek istersen `--home` seçeneğini işlem adından önce yaz. Örneğin `python scripts/brain_os.py --home ./demo init` komutunu çalıştırabilirsin. Özel veri klasörlerini ve arşivlerini Git’e ekleme.
+
+</details>
+
+### Ajan bağlantısı
+
+Yönetme yetkin olan bir proje seç. Örnekteki yolu o projenin kök klasörüyle değiştir. Bu komutlar ajan becerilerini seçtiğin **çalışma alanına**, çalıştırılacak program dosyalarını ise Brain OS veri klasörüne yazar. Kurulum sırasında oluşturulan yönergeler bilgisayarındaki dosya yollarını içerir. Dosyaları paylaşmadan önce gözden geçir.
+
+| İstemci | Çalışma alanına kurulum komutu | Nasıl çağrılır? |
+|---|---|---|
+| [Codex](https://learn.chatgpt.com/docs/build-skills) | `python scripts/brain_os.py install --target codex --workspace "../my-project"` | `$brain-os` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `python scripts/brain_os.py install --target claude --workspace "../my-project"` | `/brain-os` |
+| [Google Antigravity](https://antigravity.google/docs/skills/) | `python scripts/brain_os.py install --target antigravity --workspace "../my-project"` | `/brain-os` |
+| Agent Skills destekleyen diğer istemciler | `python scripts/brain_os.py install --target generic --workspace "../my-project"` | Asistandan `brain-os` becerisini kullanmasını iste. |
+
+Codex ve Antigravity proje içinde `.agents/skills/` klasörünü paylaşır. Claude Code `.claude/skills/` klasörünü okur. İsteğe bağlı `all` hedefi ayrıca `.cursor/skills/` klasörüne de yazar. **Yalnızca bu projeye kurulum için `--workspace` seçeneğini komutta tut.** Bu seçeneği kaldırırsan kurulum kişisel profile yapılır. Kurulumdan sonra projeyi yeniden açıp beceri listesini kontrol et. İzinleri, güven ayarlarını ve hangi becerilerin görüneceğini kullandığın uygulama belirler.
+
+<details>
+<summary><b>Tüm istemcileri tek komutla aynı çalışma alanına bağla</b></summary>
+
+**Windows PowerShell**
+
+```powershell
+.\install.ps1 -Target all -Workspace "..\my-project"
+```
+
+**macOS veya Linux**
+
+```bash
+bash install.sh all --workspace "../my-project"
+```
+
+Her iki kurulum betiği de `doctor` denetimini çalıştırır. Aynı kurulumu tekrarladığında eşleşen dosyalar yerinde kalır. Özelleştirdiğin dosyalar korunur. Çakışma varsa kurulum becerileri kopyalamadan durur. Kişisel profile kurulum, taşınabilir istemciler ve güncellemeler için [bağlantı kılavuzuna](INSTALL_FOR_AGENT.md) bakabilirsin.
+
+</details>
+
+<details>
+<summary><b>Brain OS’u terminal komutu çalıştırabilen herhangi bir asistanla kullan</b></summary>
+
+Asistana deponun konumunu ve Brain OS veri klasörünün yolunu ver. Böylece asistan, kendisine özel bir kurulum gerektirmeden Python komutlarını doğrudan çalıştırabilir. Aşağıdaki isteği kendi projene uyarlayabilirsin.
+
+> LAB1 projesi için bu klasördeki Brain OS’u kullan. Önce `doctor` komutunu çalıştır. Proje özetini ve son kararları oku. Yeni dosya üretmeden önce yerel katalogda arama yap. Yeni bir oturum aç, çalışmanı orada tamamla ve doğruladığın arşivin kimliğini bana ver. Ben temizlik isteyene kadar `scratch/` klasörünü koru.
+
+Projede üç beceri bulunur. `brain-os` kaynakları arar ve kaydeder. `brain-project-architect` proje bağlamını oluşturur. `brain-session-isolation` çalışma alanlarını, teslim dosyalarını ve geri yükleme işlemlerini yönetir.
+
+</details>
+
+### Günlük iş akışı
+
+#### 1. Proje özetini oku ve önceki çalışmaları bul
+
+```shell
+python scripts/brain_os.py project list
+python scripts/brain_os.py query "dikey" --project LAB1 --limit 5 --json
+python scripts/brain_os.py session start --project LAB1 --task ilk-klip --chat-id editor
+```
+
+Ekranda görünen `SES-…` oturum kimliğini eksiksiz kaydet ve **Session Dir** satırında yazan klasörü aç. İçindeki `SESSION_CONTEXT.md` dosyasında proje özetine, çalışma yönergesine ve karar günlüğüne bağlantılar bulunur. Geçici dosyaları `scratch/`, taslakları `work/`, teslim edilecek dosyaları `out/` klasörüne koy. Git’in izlediği kaynak dosyalardaki değişiklikleri kendi deponda tut.
+
+#### 2. Sonucu arşivle
+
+Tamamlanmış dosyayı `out/` klasörüne koy. Brain OS dosya listesini `meta.md` adıyla oluşturacağı için bu adı boş bırak. Aşağıdaki `SESSION_ID` yerine önceki adımda kaydettiğin oturum kimliğini yaz.
+
+```shell
+python scripts/brain_os.py session close --session SESSION_ID --title "İlk klip" --tags dikey,video
+python scripts/brain_os.py query "ilk klip" --scope content --project LAB1
+```
+
+Bir oturumu kapattığında bir arşiv ve bir katalog kaydı oluşur. Brain OS, teslim edilen her dosyanın bütünlüğünü kontrol etmek için SHA-256 özetini kaydeder. Dosya eklemeden yalnızca bir aşamanın tamamlandığını kaydetmek istersen `out/` klasörünü boş bırakıp `--milestone` seçeneğini kullan.
+
+#### 3. Arşivi doğrula ve dosyaları yeniden kullan
+
+Oturumu kapatırken ekranda görünen arşiv kimliğini kullan. Örnekte LAB1 projesinin ilk teslimi için `LAB1-001` kullanılıyor. Dosyaları geri yüklemek için yeni bir hedef klasör seç.
+
+```shell
+python scripts/brain_os.py fetch LAB1-001 --dest "./geri-yuklenen-ilk-klip"
+python scripts/brain_os.py session clean --session SESSION_ID
+python scripts/brain_os.py doctor --deep
+```
+
+`session clean` varsayılan olarak arşivi oturum kaydıyla karşılaştırır. `--purge-scratch`, `--purge-out` veya `--purge-work` seçeneklerinden birini açıkça eklemediğin sürece hiçbir dosyayı silmez. `scratch/` içinde henüz arşivlemediğin dosyalar olabilir. Temizlikten önce klasörü incele. Arşivde birebir kopyası bulunmayan taslaklar ve sonradan değişen çıktılar korunur.
+
+[Örneği baştan sona uygula](examples/walkthrough-demo.md) · [Klasör yapısını incele](docs/ARCHITECTURE.md)
+
+### Komutlar
+
+Önce `python scripts/brain_os.py`, ardından kullanmak istediğin komutu yaz. Her düzeyde `--help` ekleyerek yardım alabilirsin.
+
+| Komut | Ne işe yarar? |
+|---|---|
+| `init` · `install` | Veri klasörlerini hazırlar veya seçtiğin istemcilere ajan becerilerini kurar. |
+| `project create` · `project list` | Proje bilgilerini oluşturur ve kayıtlı proje kodlarını listeler. |
+| `session start` · `session list` | Yeni bir çalışma alanı açar ve oturumları listeler. |
+| `session close` · `session clean` | Çıktıları arşivler, kayıtları doğrular ve istersen disk alanı boşaltır. |
+| `register` | Karar, beceri, belge, kod modülü veya medya dosyası kaydeder. |
+| `query` · `fetch` | Anahtar sözcüklerle arama yapar ve tam kimliğini veya konumunu verdiğin kaynağı getirir. |
+| `sync` | Yerel arşivleri kontrol eder veya Google Drive kataloglarını eşitler. |
+| `status` · `doctor` | Kayıt sayılarını gösterir, dosyaları, başvuruları ve kurulu becerileri doğrular. |
+
+<details>
+<summary><b>Yeniden kullanılabilir dosyalar ve arama kapsamları</b></summary>
+
+```shell
+python scripts/brain_os.py register --kind doc --project LAB1 --file README.md --desc "Stüdyoya giriş" --tags rehber,studyo
+python scripts/brain_os.py query "giriş" --scope docs --project LAB1
+```
+
+Kaynak türleri `skill` (beceri), `doc` (belge), `image` (görsel), `motion` (hareketli grafik), `video`, `audio` (ses) ve `code` (kod) olabilir. Bir kaynağı tüm projelere açık `GLOBAL` kapsamına kaydetmek için `--project` seçeneğini çıkar. Karar kaydederken proje belirtmek zorunludur.
+
+Arama alanını `--scope` ile seçebilirsin. `all` tüm kayıtları, `content` teslimleri, `assets` medya ve kod kaynaklarını, `docs` belgeleri, `skills` becerileri, `projects` proje bilgilerini ve `decisions` kararları kapsar. Brain OS yalnızca dizine eklenen bilgileri ve proje notlarını tarar. Sonuçları anahtar sözcük eşleşmesine göre sıralar.
+
+</details>
+
+### Depolama ve doğrulama
+
+Yerel kullanımda Markdown kayıtları `mirror/`, çalışma dosyaları `workspaces/`, arşivler `vault/` klasöründe tutulur. Ana veri klasörüyle birlikte varsa özel arşiv klasörünü de yedekle. Yeni bir veri klasörü oluştururken `init --vault PATH` komutuyla arşiv konumu olarak eşitlenen bir klasör seçebilirsin. İsteğe bağlı [Google Drive aktarımı](docs/GOOGLE_DRIVE_SETUP.md) için uyumlu bir Google Antigravity komut satırı aracı ve Drive hesabında bu işe ayrılmış bir klasör gerekir.
+
+Brain OS yerel dosyalara yazarken işletim sisteminin kilitleme mekanizmasını kullanır. Aynı veriyi birden fazla bilgisayardan kullanıyorsan aynı anda yalnızca bir bilgisayarın yazmasına izin ver. Ayrı oturum klasörleri, ortak bir Git çalışma kopyasında yapılan düzenlemeleri kendiliğinden koordine etmez.
+
+```shell
+python -B -m unittest discover -s tests -v
+```
+
+Testler geçici klasörler kullanır ve Google Drive yanıtlarını taklit eder. Hesap, ağ bağlantısı veya kurulu bir asistan gerektirmez. [GitHub Actions testleri](.github/workflows/test.yml) Windows, Linux ve macOS ortamlarını kapsar.
