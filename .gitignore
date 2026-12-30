@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.env
+.env.*
+secrets.json
+.brain-os/
+.brain-os-local/
+.sandbox_test/
+studio-home/
+cloud-home/
+demo/
+restored-first-clip/
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,26 @@
+name: Brain OS checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ['3.9', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run isolated tests
+        run: python -B -m unittest discover -s tests -v
+      - name: Test PowerShell wrapper
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./install.ps1 -Target all -HomeDir "$env:RUNNER_TEMP/brain" -Workspace "$env:RUNNER_TEMP/studio"
+      - name: Test Bash wrapper
+        if: runner.os != 'Windows'
+        run: BRAIN_OS_HOME="$RUNNER_TEMP/brain" bash install.sh all --workspace "$RUNNER_TEMP/studio"

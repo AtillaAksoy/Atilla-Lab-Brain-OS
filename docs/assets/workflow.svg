@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1198" height="276" viewBox="0 0 1198 276" role="img">
+<title>One project. Three folders. Find, work, archive, repeat.</title><defs>
+<radialGradient id="h" cx=".78" cy=".42" r=".66"><stop stop-color="#17385B"/><stop offset=".62" stop-color="#0D1C33"/><stop offset="1" stop-color="#0B1425"/></radialGradient>
+<linearGradient id="a" x1="0" x2=".8" y1="0" y2=".9"><stop stop-color="#73FFE0"/><stop offset="1" stop-color="#257B90"/></linearGradient>
+<linearGradient id="b" x1="0" x2=".7" y1="0" y2=".9"><stop stop-color="#99D6FF"/><stop offset="1" stop-color="#3D58C1"/></linearGradient>
+<linearGradient id="c" x1="0" x2=".7" y1="0" y2="1"><stop stop-color="#E3D1FF"/><stop offset="1" stop-color="#7655DA"/></linearGradient>
+<pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="1.8" cy="1.8" r="1.2" fill="#94BDE2" opacity=".17"/></pattern>
+<style>@media (prefers-reduced-motion:no-preference){.pulse{animation:flash 5s ease-in-out infinite alternate}.traces{animation:shift 14s linear infinite}}@keyframes flash{0%{opacity:.28}100%{opacity:.92}}@keyframes shift{to{stroke-dashoffset:-148}}</style>
+</defs><rect width="1198" height="276" rx="20" fill="#0D192D"/><text x="44" y="56" font-size="18" font-family="Consolas, monospace" font-weight="600" fill="#6EF4D4" letter-spacing="1" text-anchor="start">01   SEARCH</text>
+<text x="44" y="116" font-size="34" font-family="Consolas, monospace" font-weight="700" fill="#F0F6FE" letter-spacing="-1" text-anchor="start">mirror/</text>
+<text x="44" y="159" font-size="20" font-family="Segoe UI, Arial, sans-serif" font-weight="400" fill="#BED1E6" letter-spacing="0" text-anchor="start">Brief, decisions, index</text>
+<path d="M351 104h44m-11 -11 11 11-11 11" stroke="#6EF4D4" stroke-width="2.5" fill="none"/><text x="439" y="56" font-size="18" font-family="Consolas, monospace" font-weight="600" fill="#8BA5FA" letter-spacing="1" text-anchor="start">02   CREATE</text>
+<text x="439" y="116" font-size="34" font-family="Consolas, monospace" font-weight="700" fill="#F0F6FE" letter-spacing="-1" text-anchor="start">workspaces/</text>
+<text x="439" y="159" font-size="20" font-family="Segoe UI, Arial, sans-serif" font-weight="400" fill="#BED1E6" letter-spacing="0" text-anchor="start">Scratch, working files, output</text>
+<path d="M746 104h44m-11 -11 11 11-11 11" stroke="#8BA5FA" stroke-width="2.5" fill="none"/><text x="834" y="56" font-size="18" font-family="Consolas, monospace" font-weight="600" fill="#C0B5FF" letter-spacing="1" text-anchor="start">03   ARCHIVE</text>
+<text x="834" y="116" font-size="34" font-family="Consolas, monospace" font-weight="700" fill="#F0F6FE" letter-spacing="-1" text-anchor="start">vault/</text>
+<text x="834" y="159" font-size="20" font-family="Segoe UI, Arial, sans-serif" font-weight="400" fill="#BED1E6" letter-spacing="0" text-anchor="start">Verified files and metadata</text>
+<path d="M1012 194v20q0 14-14 14H165q-14 0-14-14v-20m-9 9 9-9 9 9" fill="none" stroke="#5D89AB" stroke-width="2.5"/><rect x="405" y="207" width="372" height="44" fill="#0D192D"/><text x="591" y="235" font-size="20" font-family="Consolas, monospace" font-weight="500" fill="#98E7DC" letter-spacing="1" text-anchor="middle">Reuse in the next session</text>
+
+</svg>
